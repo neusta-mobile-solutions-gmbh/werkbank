@@ -41,10 +41,10 @@ class GlobalStateConfig {
   ///
   /// This is not intended for initializing a [GlobalStateController] itself to
   /// get it into a valid state.
-  /// That should be in the `onUpdate` parameter of the
-  /// [GlobalStateControllerRegistry.register] function that you call when
-  /// registering the controller in the
-  /// [Addon.registerGlobalStateControllers] method.
+  /// That should be done in [GlobalStateController.init] or
+  /// in the `onUpdate` parameter of the
+  /// [GlobalStateControllerRegistry.register] function if the controller
+  /// depends on data from the Addon that registers it.
   final void Function(GlobalState globalState)? initialize;
 
   /// If true, the [GlobalStateController] will always have their

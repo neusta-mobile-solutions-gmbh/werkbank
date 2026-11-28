@@ -40,8 +40,8 @@ interface class PersistenceConfig {
       );
 
   const PersistenceConfig._({
-    required Future<JsonStore> Function() createJsonStore,
-  }) : _createJsonStore = createJsonStore;
+    required this._createJsonStore,
+  });
 
   static Future<JsonStore> _createSharedPreferencesStore() async {
     return SharedPreferencesStore(

@@ -11,7 +11,7 @@ analyzer:
 
 plugins:
   werkbank_lints:
-    path: ../packages/werkbank_lints
+    path: ..
     diagnostics:
       consistent_argument_ordering: true
       consistent_initializing_formal_parameter_ordering: true

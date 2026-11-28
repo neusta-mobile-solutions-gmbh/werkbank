@@ -9,7 +9,7 @@ import 'package:analyzer/error/error.dart';
 class ConsistentInitializingFormalParameterOrderingRule extends AnalysisRule {
   ConsistentInitializingFormalParameterOrderingRule()
     : super(
-        name: code.name,
+        name: code.lowerCaseName,
         description:
             'Order initializing formal parameters in the same order '
             'as their fields.',
@@ -47,16 +47,17 @@ class _Visitor extends SimpleAstVisitor<void> {
     final offsetsInDeclaringClass = <ClassFragment, int>{};
     bool testParameterOrder(FormalParameter parameter) {
       switch (parameter) {
-        case DefaultFormalParameter():
-          return testParameterOrder(parameter.parameter);
         case FieldFormalParameter():
           break;
-        case FunctionTypedFormalParameter():
-        case SimpleFormalParameter():
+        case RegularFormalParameter():
         case SuperFormalParameter():
           return true;
       }
-      final field = parameter.declaredFragment?.element.field;
+      final parameterElement = parameter.declaredFragment?.element;
+      if (parameterElement is! FieldFormalParameterElement) {
+        return true;
+      }
+      final field = parameterElement.field;
       if (field == null) {
         return true;
       }

@@ -10,7 +10,7 @@ import 'package:yaml/yaml.dart';
 class ConsistentArgumentOrderingRule extends AnalysisRule {
   ConsistentArgumentOrderingRule()
     : super(
-        name: code.name,
+        name: code.lowerCaseName,
         description:
             'Order named arguments in the same order '
             'as in the called function.',
@@ -49,7 +49,7 @@ class ConsistentArgumentOrderingRule extends AnalysisRule {
     if (yaml is! YamlMap) {
       return _parameterDefinitionPackages = _OnlySamePackageAsUsage();
     }
-    final consistentArgumentOrderingOptions = yaml[code.name];
+    final consistentArgumentOrderingOptions = yaml[code.lowerCaseName];
     if (consistentArgumentOrderingOptions is! YamlMap) {
       return _parameterDefinitionPackages = _OnlySamePackageAsUsage();
     }
@@ -93,7 +93,7 @@ class _Visitor extends SimpleAstVisitor<void> {
   @override
   void visitArgumentList(ArgumentList node) {
     final offsetsInDeclaringClass = <ExecutableFragment, int>{};
-    bool testParameterOrder(NamedExpression argument) {
+    bool testParameterOrder(NamedArgument argument) {
       final correspondingParameter = argument.correspondingParameter;
       if (correspondingParameter == null) {
         return true;
@@ -129,7 +129,7 @@ class _Visitor extends SimpleAstVisitor<void> {
       final thisOffset = declaringFragment.offset;
       final lastOffset = offsetsInDeclaringClass[declaringExecutable];
       if (lastOffset != null && thisOffset < lastOffset) {
-        rule.reportAtNode(argument.name);
+        rule.reportAtToken(argument.name);
         return false;
       } else {
         offsetsInDeclaringClass[declaringExecutable] = thisOffset;
@@ -138,7 +138,7 @@ class _Visitor extends SimpleAstVisitor<void> {
     }
 
     for (final argument in node.arguments) {
-      if (argument is NamedExpression && !testParameterOrder(argument)) {
+      if (argument is NamedArgument && !testParameterOrder(argument)) {
         break;
       }
     }

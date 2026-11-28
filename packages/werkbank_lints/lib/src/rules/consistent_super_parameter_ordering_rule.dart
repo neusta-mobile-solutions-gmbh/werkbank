@@ -9,7 +9,7 @@ import 'package:analyzer/error/error.dart';
 class ConsistentSuperParameterOrderingRule extends AnalysisRule {
   ConsistentSuperParameterOrderingRule()
     : super(
-        name: code.name,
+        name: code.lowerCaseName,
         description:
             'Order super parameters in the same order '
             'as in the super constructor.',
@@ -54,17 +54,18 @@ class _Visitor extends SimpleAstVisitor<void> {
     final offsetsInDeclaringClass = <ConstructorFragment, int>{};
     bool testParameterOrder(FormalParameter parameter) {
       switch (parameter) {
-        case DefaultFormalParameter():
-          return testParameterOrder(parameter.parameter);
         case SuperFormalParameter():
           break;
         case FieldFormalParameter():
-        case FunctionTypedFormalParameter():
-        case SimpleFormalParameter():
+        case RegularFormalParameter():
           return true;
       }
+      final parameterElement = parameter.declaredFragment?.element;
+      if (parameterElement is! SuperFormalParameterElement) {
+        return true;
+      }
       final superConstructorParameter =
-          parameter.declaredFragment?.element.superConstructorParameter;
+          parameterElement.superConstructorParameter;
       if (superConstructorParameter == null) {
         return true;
       }

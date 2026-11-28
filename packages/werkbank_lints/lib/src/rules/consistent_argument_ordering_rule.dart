@@ -5,6 +5,7 @@ import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/error/error.dart';
+import 'package:werkbank_lints/src/utils/analysis_options_config.dart';
 import 'package:yaml/yaml.dart';
 
 class ConsistentArgumentOrderingRule extends AnalysisRule {
@@ -25,46 +26,28 @@ class ConsistentArgumentOrderingRule extends AnalysisRule {
   @override
   LintCode get diagnosticCode => code;
 
-  _ParameterDefinitionPackages? _parameterDefinitionPackages;
+  final _parameterDefinitionPackages =
+      AnalysisOptionsConfig(parse: _parseParameterDefinitionPackages);
 
-  _ParameterDefinitionPackages _getParameterDefinitionPackages(
-    RuleContext context,
+  static _ParameterDefinitionPackages _parseParameterDefinitionPackages(
+    YamlMap? options,
   ) {
-    if (_parameterDefinitionPackages != null) {
-      return _parameterDefinitionPackages!;
-    }
-    final analysisOptionsContent = context
-        .libraryElement
-        ?.session
-        .analysisContext
-        .contextRoot
-        .optionsFile
-        ?.readAsStringSync();
-
-    if (analysisOptionsContent == null) {
-      return _parameterDefinitionPackages = _OnlySamePackageAsUsage();
-    }
-
-    final yaml = loadYaml(analysisOptionsContent);
-    if (yaml is! YamlMap) {
-      return _parameterDefinitionPackages = _OnlySamePackageAsUsage();
-    }
-    final consistentArgumentOrderingOptions = yaml[code.lowerCaseName];
+    final consistentArgumentOrderingOptions = options?[code.lowerCaseName];
     if (consistentArgumentOrderingOptions is! YamlMap) {
-      return _parameterDefinitionPackages = _OnlySamePackageAsUsage();
+      return _OnlySamePackageAsUsage();
     }
     final parameterDefinitionPackages =
         consistentArgumentOrderingOptions['parameter_definition_packages'];
     if (parameterDefinitionPackages == 'all') {
-      return _parameterDefinitionPackages = _AllPackages();
+      return _AllPackages();
     } else if (parameterDefinitionPackages is YamlList) {
       final packages = <String>{
         for (final package in parameterDefinitionPackages)
           if (package is String) package,
       };
-      return _parameterDefinitionPackages = _SpecificPackages(packages);
+      return _SpecificPackages(packages);
     } else {
-      return _parameterDefinitionPackages = _OnlySamePackageAsUsage();
+      return _OnlySamePackageAsUsage();
     }
   }
 
@@ -73,10 +56,11 @@ class ConsistentArgumentOrderingRule extends AnalysisRule {
     RuleVisitorRegistry registry,
     RuleContext context,
   ) {
-    final parameterDefinitionPackages = _getParameterDefinitionPackages(
+    final visitor = _Visitor(
+      this,
       context,
+      _parameterDefinitionPackages.of(context),
     );
-    final visitor = _Visitor(this, context, parameterDefinitionPackages);
     registry.addArgumentList(this, visitor);
   }
 }

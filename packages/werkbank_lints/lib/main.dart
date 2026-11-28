@@ -9,13 +9,13 @@ final plugin = WerkbankLintsPlugin();
 class WerkbankLintsPlugin extends Plugin {
   @override
   void register(PluginRegistry registry) {
-    registry.registerWarningRule(
+    registry.registerLintRule(
       ConsistentInitializingFormalParameterOrderingRule(),
     );
-    registry.registerWarningRule(
+    registry.registerLintRule(
       ConsistentSuperParameterOrderingRule(),
     );
-    registry.registerWarningRule(
+    registry.registerLintRule(
       ConsistentArgumentOrderingRule(),
     );
   }

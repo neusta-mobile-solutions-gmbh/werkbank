@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class PanelController {
   PanelController({
@@ -147,8 +147,7 @@ class PanelController {
 
     final proposalVerySmall = width < verySmallWidth;
     if (proposalVerySmall && !currentlyInvisible) {
-      unawaited(controller.animateTo(0, duration: Duration.zero));
-
+      controller.animateTo(0, duration: Duration.zero);
       return true;
     }
 
@@ -159,7 +158,7 @@ class PanelController {
     }
 
     if (currentlyInvisible) {
-      unawaited(controller.animateTo(1, duration: Duration.zero));
+      controller.animateTo(1, duration: Duration.zero);
     }
     preferredWidth.value = width;
     return true;

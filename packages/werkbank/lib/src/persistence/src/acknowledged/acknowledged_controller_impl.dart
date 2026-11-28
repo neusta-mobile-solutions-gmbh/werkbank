@@ -1,13 +1,13 @@
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:werkbank/src/persistence/persistence.dart';
 
 class AcknowledgedControllerImpl extends PersistentController
     implements AcknowledgedController {
   AcknowledgedControllerImpl({
     required super.prefsWithCache,
-    required Set<String> descendantsPaths,
-  }) : _descendantsPaths = descendantsPaths;
+    required this._descendantsPaths,
+  });
 
   @override
   String get id => 'acknowledged';

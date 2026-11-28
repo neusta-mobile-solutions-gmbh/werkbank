@@ -1,5 +1,40 @@
+# 0.19.0
+- Migrate to `material_ui` and `cupertino_ui` packages.
+- Remove dependency on `flutter_markdown_plus`. We now copy the package internally to support Markdown.
+- Update some dependency constraints.
+
+# 0.18.4
+- Add "Filter" knobs to `colorsUseCaseBuilder`, `iconsUseCaseBuilder` and `textStylesUseCaseBuilder`.
+- Add `OrderingAddon.fixed()` constructor, which always uses the given order and shows no control to change it.
+- Fix component tiles in the overview not respecting the selected order for their use cases.
+- Add `lines` parameter to `stringMultiLine` and `customFieldMultiLine` knobs to control the height of the text field.
+- Add `layoutBuilder` parameter to `UseCaseDisplay` and `DisplayApp.singleUseCase()`, which wraps the use case between the `AddonLayer.useCase` and `AddonLayer.useCaseLayout` layers.
+
+
+# 0.18.3
+- Raise Dart SDK constraint to `^3.13.0`.
+- Raise Flutter SDK constraint to `>=3.47.0`.
+  - This release does not switch to the new `material_ui` and `cupertino_ui` packages.
+    That will come in a later, breaking release once the `flutter_markdown_plus` dependency has migrated.
+- Update some dependency constraints.
+- Add missing properties to the semantics inspector.
+  They are `minValue`, `minValue`, `hitTestBehavior`, `traversalParentIdentifier`, `traversalChildIdentifier`.
+
+# 0.18.2
+- Add "Side by Side" semantics mode to semantics inspector.
+  - In this mode, the normal use case view is shown on one side and its semantics visualization on the other side.
+  - This allows you to interact with the use case as well as select semantics nodes at the same time.
+    In contrast the "Inspection" and "Overlay" modes allow you to only do one.
+  - You can switch between a vertical and horizontal split.
+
+# 0.18.1+1
+- Limit `slang` version to `<4.11.0` because of breaking change made without raising the major version.
+
 # 0.18.1
 - Add support for flutter 3.38.x
+
+# 0.18.0+1
+- Limit `slang` version to `<4.11.0` because of breaking change made without raising the major version.
 
 # 0.18.0
 - Add new required `themeBrightnessBuilder` parameter to `AppConfig()` and `AppConfig.widget()` constructors. **(BREAKING CHANGE)**

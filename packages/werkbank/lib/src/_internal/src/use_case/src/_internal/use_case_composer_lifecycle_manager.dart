@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:werkbank/src/_internal/src/use_case/src/_internal/use_case_composer_impl.dart';
 import 'package:werkbank/src/_internal/src/use_case/src/_internal/use_case_composition_impl.dart';
 import 'package:werkbank/src/_internal/src/use_case/use_case.dart';
@@ -69,8 +71,7 @@ class UseCaseComposerLifecycleManager {
         rethrow;
       }
     } on Object catch (e, stackTrace) {
-      debugPrint(e.toString());
-      debugPrintStack(stackTrace: stackTrace);
+      Zone.current.handleUncaughtError(e, stackTrace);
       return UseCaseComposerLifecycleManager._initialize(
         useCaseDescriptor,
         addonConfig: addonConfig,

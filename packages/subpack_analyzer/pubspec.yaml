@@ -10,9 +10,9 @@ resolution: workspace
 
 # Add regular dependencies here.
 dependencies:
-  analyzer: ^13.3.0
+  analyzer: ^14.7.0
   args: ^2.7.0
-  dart_console: ^4.1.2
+  dart_console: ^5.1.2
   equatable: ^2.0.7
   fast_immutable_collections: ">=10.2.2 <13.0.0"
   mason_logger: ^0.3.3

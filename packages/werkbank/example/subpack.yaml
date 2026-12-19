@@ -1,0 +1,3 @@
+dependencies:
+  - ../lib
+  - material_ui

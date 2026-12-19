@@ -9,7 +9,6 @@ analyzer:
   exclude:
     - lib/src/_internal/src/package_copies/**
     - lib/**/*.*.dart
-    - lib/src/localization/**
     - lib/**/*_icons.dart
     - test/**/*.*.dart
     - build/**

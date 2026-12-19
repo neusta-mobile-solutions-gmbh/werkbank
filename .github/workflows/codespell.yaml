@@ -2,6 +2,7 @@ name: codespell
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches:
       - main
@@ -12,6 +13,7 @@ on:
 jobs:
   codespell:
     name: codespell
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

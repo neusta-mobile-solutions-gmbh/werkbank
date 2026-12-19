@@ -51,7 +51,7 @@ Future<void> main() async {
           '**.g.dart',
           '**.part.dart',
           '**/_*/**',
-          'src/**/src/**',
+          '*/**/src/**',
           ...exclude,
         ],
       },

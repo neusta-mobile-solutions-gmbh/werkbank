@@ -2,12 +2,14 @@ name: analyze
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches:
       - main
 
 jobs:
   analyze:
+    if: ${{ !github.event.pull_request.draft }}
     strategy:
       fail-fast: false
       matrix:
@@ -51,6 +53,7 @@ jobs:
 
   subpack-analyze:
     name: subpack analyze
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     container: ghcr.io/gmeligio/flutter-web:3.50.0
 

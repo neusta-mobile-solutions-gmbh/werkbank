@@ -26,7 +26,7 @@ The Flutter SDK is pinned via fvm (`.fvmrc`); always use `fvm flutter` / `fvm da
 - Regenerate localizations after editing `packages/werkbank/assets/l10n/strings.yaml`: `fvm dart run melos run slang`
 - Regenerate icon font from `packages/werkbank/icons_raw/*.svg`: `fvm dart run melos run icon_font_generator` (needs inkscape and svgcleaner)
 - Format: `fvm dart run melos run dart:format` (`trailing_commas: preserve`)
-- CI also runs `codespell` and a web build of the example.
+- CI also runs `codespell` and a web build of the example. CI jobs are skipped for draft PRs and start when a PR is marked ready for review.
 
 ## Sub-packages (subpacks)
 

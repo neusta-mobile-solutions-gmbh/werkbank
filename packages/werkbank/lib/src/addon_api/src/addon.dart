@@ -67,7 +67,7 @@ abstract class Addon {
     BuildContext context,
   ) => [];
 
-  /// Builds the control sections to be added into the "ADDON" tab.
+  /// Builds the control sections to be added into the "SETTINGS" tab.
   ///
   /// All methods on [SettingsControlSection.access] can be used with the
   /// [context] of this builder and within the widgets built in the

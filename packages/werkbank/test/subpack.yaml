@@ -1,4 +1,7 @@
 dependencies:
+  - ../lib
+  - ../lib/src/_internal/src/filter
   - flutter
   - flutter_test
+  - material_ui
   - fast_immutable_collections

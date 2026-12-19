@@ -35,7 +35,7 @@ class ConstraintsAddon extends Addon {
           includeInOverlay: false,
           sortHint: const SortHint(-1000000),
           before: const [
-            FullLayerEntryId(addonId: 'zoom', entryId: 'zoom_overlay'),
+            FullLayerEntryId(addonId: 'viewer', entryId: 'viewer_gestures'),
           ],
           builder: (context, child) => RulerOverlay(child: child),
         ),

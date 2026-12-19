@@ -21,6 +21,7 @@ class AddonConfig {
   /// - [ConstraintsAddon]
   /// - [ViewerAddon]
   /// - [AccessibilityAddon]
+  /// - [StateKeepingAddon]
   /// - [BackgroundAddon]
   /// - [WrappingAddon]
   /// - [ColorPickerAddon]
@@ -31,8 +32,6 @@ class AddonConfig {
   /// - [AcknowledgedAddon]
   /// - [WerkbankThemeAddon]
   /// - [HotReloadEffectAddon]
-  /// - [OrderingAddon]
-  /// - [PageTransitionAddon]
   ///
   /// These addons include some basic features, so it is recommended to
   /// include them.

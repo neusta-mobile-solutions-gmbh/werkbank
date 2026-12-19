@@ -81,12 +81,6 @@ class BackgroundAddon extends Addon {
       management: [
         ManagementLayerEntry(
           id: 'background_state',
-          after: const [
-            FullLayerEntryId(
-              addonId: 'device_frame',
-              entryId: 'device_frame_state',
-            ),
-          ],
           builder: (context, child) => BackgroundManager(
             backgroundOptions: backgroundOptions,
             initialBackgroundOptionName: initialBackgroundOptionName,

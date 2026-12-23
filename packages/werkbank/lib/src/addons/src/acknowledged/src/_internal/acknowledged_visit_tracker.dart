@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:werkbank/src/addon_api/addon_api.dart';
-import 'package:werkbank/src/addons/src/acknowledged/src/_internal/acknowledged_controller.dart';
+import 'package:werkbank/src/addons/src/acknowledged/src/acknowledged_controller.dart';
 import 'package:werkbank/src/routing/routing.dart';
 
 class AcknowledgedVisitTracker extends StatefulWidget {

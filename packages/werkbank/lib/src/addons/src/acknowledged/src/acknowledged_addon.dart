@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:werkbank/src/_internal/src/localizations/localizations.dart';
 import 'package:werkbank/src/addon_api/addon_api.dart';
 import 'package:werkbank/src/addons/src/acknowledged/src/_internal/acknowledged_component.dart';
-import 'package:werkbank/src/addons/src/acknowledged/src/_internal/acknowledged_controller.dart';
 import 'package:werkbank/src/addons/src/acknowledged/src/_internal/acknowledged_root_descriptor_tracker.dart';
 import 'package:werkbank/src/addons/src/acknowledged/src/_internal/acknowledged_visit_tracker.dart';
+import 'package:werkbank/src/addons/src/acknowledged/src/acknowledged_controller.dart';
 import 'package:werkbank/src/global_state/global_state.dart';
 import 'package:werkbank/src/utils/utils.dart';
 

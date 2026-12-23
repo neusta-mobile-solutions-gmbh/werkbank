@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:werkbank/src/_internal/src/localizations/localizations.dart';
 import 'package:werkbank/src/addon_api/addon_api.dart';
-import 'package:werkbank/src/addons/src/acknowledged/src/_internal/acknowledged_controller.dart';
+import 'package:werkbank/src/addons/src/acknowledged/src/acknowledged_controller.dart';
 import 'package:werkbank/src/components/components.dart';
 import 'package:werkbank/src/routing/routing.dart';
 import 'package:werkbank/src/theme/theme.dart';

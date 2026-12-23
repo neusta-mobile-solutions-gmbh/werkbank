@@ -1,4 +1,3 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:werkbank/src/global_state/global_state.dart';
 
 enum WerkbankTheme {
@@ -8,10 +7,7 @@ enum WerkbankTheme {
 }
 
 class WerkbankThemeController extends GlobalStateController
-    with
-        ChangeNotifier,
-        PersistedGlobalStateControllerMixin,
-        SelfListeningPersistedGlobalStateControllerMixin {
+    with PersistedGlobalStateControllerMixin {
   WerkbankThemeController();
 
   static const _lightThemeName = 'Werkbank Light';

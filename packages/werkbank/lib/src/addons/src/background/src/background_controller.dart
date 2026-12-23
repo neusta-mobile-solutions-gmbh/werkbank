@@ -1,14 +1,10 @@
 import 'dart:collection';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:werkbank/src/addons/src/background/background.dart';
 import 'package:werkbank/src/global_state/global_state.dart';
 
 class BackgroundController extends GlobalStateController
-    with
-        ChangeNotifier,
-        PersistedGlobalStateControllerMixin,
-        SelfListeningPersistedGlobalStateControllerMixin {
+    with PersistedGlobalStateControllerMixin {
   late Map<String, BackgroundOption> _backgroundOptionsByName;
   late List<BackgroundOption> _availableBackgroundOptions;
 

@@ -13,11 +13,10 @@ import 'package:werkbank/src/global_state/global_state.dart';
 ///
 /// Also consider extending or mixing in one of the [GlobalStateController]
 /// variants, such as:
-/// - [ValueNotifierGlobalStateController]
+/// - [ValueGlobalStateController]
 /// - [PersistedGlobalStateControllerMixin]
-/// - [SelfListeningPersistedGlobalStateControllerMixin]
 /// - [NotifiablePersistedGlobalStateControllerMixin]
-abstract class GlobalStateController {
+abstract class GlobalStateController extends ChangeNotifier {
   /* TODO: Should init have access to the GlobalState in the data?
        Makes it a bit inconsistent, since if a controller is added later,
        others that may have wanted to depend on it are not notified.
@@ -33,9 +32,12 @@ abstract class GlobalStateController {
     GlobalStateControllerData data,
   ) {}
 
+  @override
   @protected
   @mustCallSuper
-  void dispose() {}
+  void dispose() {
+    super.dispose();
+  }
 
   // TODO: Document super call requirement.
   /// Builds a widget that can supplement the functionality of the

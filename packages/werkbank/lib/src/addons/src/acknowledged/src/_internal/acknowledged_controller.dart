@@ -1,12 +1,8 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:werkbank/src/global_state/global_state.dart';
 import 'package:werkbank/src/tree/tree.dart';
 
 class AcknowledgedController extends GlobalStateController
-    with
-        ChangeNotifier,
-        PersistedGlobalStateControllerMixin,
-        SelfListeningPersistedGlobalStateControllerMixin {
+    with PersistedGlobalStateControllerMixin {
   static const _fieldFirstPresentKey = 'firstPresent';
   static const _fieldHasBeenVisitedKey = 'hasBeenVisited';
 

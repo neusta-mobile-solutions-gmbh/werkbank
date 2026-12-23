@@ -5,10 +5,7 @@ import 'package:werkbank/src/addons/src/report/src/_internal/report_data.dart';
 import 'package:werkbank/src/global_state/global_state.dart';
 
 class ReportController extends GlobalStateController
-    with
-        ChangeNotifier,
-        PersistedGlobalStateControllerMixin,
-        SelfListeningPersistedGlobalStateControllerMixin {
+    with PersistedGlobalStateControllerMixin {
   @override
   String get jsonStoreKey => 'report';
 

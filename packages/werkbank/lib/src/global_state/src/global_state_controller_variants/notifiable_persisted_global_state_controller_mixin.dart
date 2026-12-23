@@ -10,6 +10,8 @@ mixin NotifiablePersistedGlobalStateControllerMixin
   @override
   Listenable get jsonChangedListenable => _jsonChangedNotifier;
 
+  @protected
+  @visibleForTesting
   void notifyJsonChanged() {
     _jsonChangedNotifier.notifyPersistenceChanged();
   }

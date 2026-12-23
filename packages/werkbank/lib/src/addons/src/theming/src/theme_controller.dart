@@ -1,14 +1,10 @@
 import 'dart:collection';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:werkbank/src/addons/src/theming/theming.dart';
 import 'package:werkbank/src/global_state/global_state.dart';
 
 class ThemeController extends GlobalStateController
-    with
-        ChangeNotifier,
-        PersistedGlobalStateControllerMixin,
-        SelfListeningPersistedGlobalStateControllerMixin {
+    with PersistedGlobalStateControllerMixin {
   late Map<String, ThemeOption> _themeOptionsByName;
   late List<ThemeOption> _availableThemeOptions;
 

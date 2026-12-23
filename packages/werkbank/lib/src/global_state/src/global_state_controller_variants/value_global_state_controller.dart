@@ -28,7 +28,9 @@ abstract class ValueGlobalStateController<T> extends GlobalStateController
   _inherited;
 
   @override
-  void init<C extends GlobalStateController>(GlobalStateControllerData data) {
+  void init<C extends GlobalStateController>(
+    GlobalStateControllerInitData data,
+  ) {
     super.init<C>(data);
     _watch = _InheritedValue.of<C, T>;
     _inherited = ({required value, required child}) => _InheritedValue<C, T>(
@@ -40,7 +42,7 @@ abstract class ValueGlobalStateController<T> extends GlobalStateController
   @override
   Widget build(
     BuildContext context,
-    GlobalStateControllerData data,
+    GlobalStateControllerBuildData data,
     Widget child,
   ) {
     final superChild = super.build(context, data, child);

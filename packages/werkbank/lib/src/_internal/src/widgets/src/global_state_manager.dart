@@ -82,16 +82,12 @@ class _GlobalStateManagerState extends State<GlobalStateManager>
     });
   }
 
-  GlobalStateControllerData _createGlobalStateControllerData(
+  JsonStore _createJsonStore(
     _GlobalStateControllerWithAddon controllerWithAddon,
   ) {
-    return GlobalStateControllerData(
-      jsonStore: _PrefixingJsonStore(
-        prefix: controllerWithAddon.addonId,
-        delegate: _jsonStore,
-      ),
-      globalState: _createGlobalState(),
-      isWarmStart: IsWarmStartProvider.read(context),
+    return _PrefixingJsonStore(
+      prefix: controllerWithAddon.addonId,
+      delegate: _jsonStore,
     );
   }
 
@@ -147,8 +143,7 @@ class _GlobalStateManagerState extends State<GlobalStateManager>
       }
     }
 
-    final addedControllers =
-        <(_Registration, _GlobalStateControllerWithAddon)>[];
+    final isWarmStart = IsWarmStartProvider.read(context);
     for (final type in addedTypes) {
       final registration = registrationsByType[type]!;
       try {
@@ -157,18 +152,13 @@ class _GlobalStateManagerState extends State<GlobalStateManager>
           addonId: registration.addonId,
         );
         _controllersByType[type] = controllerWithAddon;
-        addedControllers.add((registration, controllerWithAddon));
-      } on Object catch (e, stackTrace) {
-        Zone.current.handleUncaughtError(e, stackTrace);
-      }
-    }
-
-    // All added controllers are created before any of them is initialized,
-    // so that the GlobalState passed to init contains all of them.
-    for (final (registration, controllerWithAddon) in addedControllers) {
-      final data = _createGlobalStateControllerData(controllerWithAddon);
-      try {
-        registration.init(controllerWithAddon.controller, data);
+        registration.init(
+          controllerWithAddon.controller,
+          GlobalStateControllerInitData(
+            jsonStore: _createJsonStore(controllerWithAddon),
+            isWarmStart: isWarmStart,
+          ),
+        );
       } on Object catch (e, stackTrace) {
         Zone.current.handleUncaughtError(e, stackTrace);
       }
@@ -241,8 +231,10 @@ class _GlobalStateManagerState extends State<GlobalStateManager>
         // new global state controllers are added or removed.
         key: _GlobalStateControllerGlobalKey(controllerWithAddon.controller),
         builder: (context) {
-          final data = _createGlobalStateControllerData(
-            controllerWithAddon,
+          final data = GlobalStateControllerBuildData(
+            jsonStore: _createJsonStore(controllerWithAddon),
+            globalState: globalState,
+            isWarmStart: IsWarmStartProvider.read(context),
           );
           // We don't want others to use the protected `build` method,
           // but we need to call it here.
@@ -351,7 +343,7 @@ class _Registration {
   final void Function(GlobalStateController controller) onUpdate;
   final void Function(
     GlobalStateController controller,
-    GlobalStateControllerData data,
+    GlobalStateControllerInitData data,
   )
   init;
   final String addonId;

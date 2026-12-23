@@ -17,19 +17,18 @@ import 'package:werkbank/src/global_state/global_state.dart';
 /// - [PersistedGlobalStateControllerMixin]
 /// - [NotifiablePersistedGlobalStateControllerMixin]
 abstract class GlobalStateController extends ChangeNotifier {
-  /* TODO: Should init have access to the GlobalState in the data?
-       Makes it a bit inconsistent, since if a controller is added later,
-       others that may have wanted to depend on it are not notified.
-       Also you may access uninitialized controllers. */
   /// Initializes the [GlobalStateController] after it has been created
   /// and registered.
   /// The type parameter [C] is the type under which this
   /// [GlobalStateController] instance was registered.
   /// This type is unique among all registered [GlobalStateController]s.
+  ///
+  /// Other [GlobalStateController]s are not accessible here, since they
+  /// may not be initialized yet. Access them in [build] instead.
   @protected
   @mustCallSuper
   void init<C extends GlobalStateController>(
-    GlobalStateControllerData data,
+    GlobalStateControllerInitData data,
   ) {}
 
   @override
@@ -56,12 +55,12 @@ abstract class GlobalStateController extends ChangeNotifier {
   /// So you should not rely on widgets from other [GlobalStateController]s
   /// being available in the widget tree.
   /// You can however access other [GlobalStateController]s themselves from
-  /// the [GlobalStateControllerData] passed to this method.
+  /// the [GlobalStateControllerBuildData] passed to this method.
   @protected
   @mustCallSuper
   Widget build(
     BuildContext context,
-    GlobalStateControllerData data,
+    GlobalStateControllerBuildData data,
     Widget child,
   ) => child;
 }

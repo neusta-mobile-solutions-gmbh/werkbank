@@ -23,7 +23,6 @@ mixin PersistedGlobalStateControllerMixin on GlobalStateController {
   /// the used [PersistenceConfig].
   String get jsonStoreKey;
 
-  // TODO: Do we really have to always return the same instance?
   @visibleForOverriding
   /// A listenable that notifies its listeners if the value returned by
   /// [toJson] has changed.
@@ -35,8 +34,8 @@ mixin PersistedGlobalStateControllerMixin on GlobalStateController {
   /// Also consider using [NotifiablePersistedGlobalStateControllerMixin]
   /// for convenience.
   ///
-  /// The getter must always return the same [Listenable] instance over
-  /// the lifetime of the [GlobalStateController].
+  /// This getter is only read once, when the [GlobalStateController] is
+  /// initialized. Returning a different [Listenable] later has no effect.
   Listenable get jsonChangedListenable => this;
 
   @visibleForOverriding

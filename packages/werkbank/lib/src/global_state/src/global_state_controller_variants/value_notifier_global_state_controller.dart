@@ -16,6 +16,7 @@ abstract base class ValueNotifierGlobalStateController<T>
 
   @override
   void init<C extends GlobalStateController>(GlobalStateControllerData data) {
+    // TODO: Can we add type parameter T to _InheritedValue to avoid the cast?
     _watch = (context) => _InheritedValue.of<C>(context) as T;
     _inherited = ({required value, required child}) => _InheritedValue<C>(
       value: value,

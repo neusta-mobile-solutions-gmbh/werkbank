@@ -1,0 +1,204 @@
+# Persistence overhaul (branch `persistence-overhaul-global-state-controller-mixins`)
+
+Status as of 2026-12-23. Paths are relative to `packages/werkbank/lib/src` unless stated otherwise.
+
+## Contents
+- [Summary](#summary)
+- [Vision and motivation](#vision-and-motivation)
+- [Architecture](#architecture)
+- [Design decisions](#design-decisions)
+- [Migrated state](#migrated-state)
+- [Other changes in the branch](#other-changes-in-the-branch)
+- [Breaking changes so far](#breaking-changes-so-far)
+- [Todo](#todo)
+
+## Summary
+
+On `main`, "persistence" meant `WerkbankPersistence`: a widget that created `SharedPreferencesWithCache` and a fixed map of `PersistentController`s (ChangeNotifiers that wrote JSON strings under an `id`). Addons could add controllers through the experimental `Addon.controllerMapFactory`, and widgets reached them through accessor methods (`historyOf`, `acknowledgedController`, `persistentControllerOf<T>`). Much other app-wide state (background, theming, Werkbank theme, panel sizes, selected tab) lived in ad-hoc `*Manager` StatefulWidgets in the management layer, or was not persisted at all.
+
+This branch replaces that with two separate concepts:
+
+1. **Global state**: `GlobalStateController`s, registered by type through a `GlobalStateControllerRegistry` by Werkbank itself and by addons (`Addon.registerGlobalStateControllers`). They live for the lifetime of the app and are reached through a `GlobalState` object (`AddonAccessor.globalStateOf(context)`, plus typed extensions like `.werkbankApp.history`, `.background`, `.theme`).
+2. **Persistence**: a small `JsonStore` abstraction (`SharedPreferencesStore`, `MemoryStore`), selected by a `PersistenceConfig`. A controller opts into persistence by mixing in `PersistedGlobalStateControllerMixin`.
+
+Both `WerkbankApp` and `DisplayApp` now get the same machinery, with different defaults: shared prefs for the app, memory for display/tests. A `GlobalStateConfig.initialize` callback lets users put controllers into a known state at startup, for example in tests.
+
+## Vision and motivation
+
+As far as I can tell from the code, commits and TODOs, the goals are:
+
+- **One concept for app-wide state.** Instead of a `*Manager` widget + `_Inherited*` + static `of`/`setXOf` per addon, plus a separate persistence controller, an addon writes one controller class. The widget plumbing (inherited widgets, persistence wiring, lifecycle) moves into the framework.
+- **Persistence as an opt-in capability of a controller**, not a separate controller type. State that should not be persisted (focus nodes, transient flags) uses the same system.
+- **Usable in `DisplayApp`/tests.** On `main`, persistence existed only in `WerkbankApp`, and the `WerkbankApp` accessor test was commented out ("Re-enable when persistence is fixed"). Now `DisplayApp` has global state backed by a `MemoryStore`, so tests stay isolated, and `GlobalStateConfig.initialize` can set initial state (theme, locale, background, last visited use case, …). The re-enabled `WerkbankApp` test in `test/accessor_test.dart` uses exactly this.
+- **Third-party addons can do what built-in addons do.** Registration goes through the public `Addon` API, controllers are looked up by type, and addon authors are encouraged to provide `GlobalState` extensions for their controllers.
+- **Robustness.** Bad stored data or a throwing controller must not break the app: loading is `tryLoadFromJson` (ignore what you can't parse), and errors in register/init/load/save are reported through `Zone.current.handleUncaughtError` instead of crashing or only being `debugPrint`ed.
+- **Less magic in components.** `WResizablePanels` and `WTabView` are now controlled from outside (`WPanelController`, `index`/`onIndexChanged`), so their state can live in global state and be persisted.
+
+## Architecture
+
+### Subpacks
+- `persistence/` (public): `JsonStore` (`get`/`set` of JSON-compatible `Object?`; `set(null)` removes), `MemoryStore`, `SharedPreferencesStore` (JSON-encodes into string prefs; writes are fire-and-forget), `PersistenceConfig` (`.new` = shared prefs, `.memory()`). It depends only on `shared_preferences`.
+- `global_state/` (public, depends on `persistence`):
+  - `GlobalStateController`: abstract base with protected `init<C>(GlobalStateControllerData)`, `dispose()`, `build(context, data, child)`.
+  - `GlobalStateControllerData`: `jsonStore` (already prefixed for the registering addon), `globalState`, `isWarmStart`.
+  - `GlobalStateControllerRegistry`: `register<T>(create, {onUpdate})`, `registerWithTickerProvider<T>(create(tickerProvider), {onUpdate})`.
+  - `GlobalState`: `get<T>()` / `maybeGet<T>()`.
+  - `GlobalStateConfig`: `initialize(GlobalState)`, `alwaysTreatLikeWarmStart`.
+  - Variants:
+    - `PersistedGlobalStateControllerMixin`: `jsonStoreKey`, `jsonChangedListenable`, `tryLoadFromJson(json, isWarmStart:)`, `toJson()`. It loads in `init` and saves on every notification of `jsonChangedListenable`.
+    - `SelfListeningPersistedGlobalStateControllerMixin`: for controllers that are themselves a `Listenable` (`with ChangeNotifier`). It sets `jsonChangedListenable => this`.
+    - `NotifiablePersistedGlobalStateControllerMixin`: an explicit `notifyJsonChanged()`. Currently unused.
+    - `ValueNotifierGlobalStateController<T>`: a ValueNotifier that publishes its value through a per-registered-type `InheritedWidget` in `build`, with `watch(context)`. Currently unused.
+- `werkbank_app_global_state/` (public): Werkbank's own controllers (`HistoryController`, `SearchQueryController`, `SectionsController`, `PanelTabController` + `PanelTab`, `PanelController`) and the `WerkbankAppGlobalState` extension type via `globalState.werkbankApp` / `maybeWerkbankApp`. `maybeWerkbankApp` uses the presence of `SearchQueryController` to detect that it is running in a `WerkbankApp`.
+- `_internal/src/widgets`:
+  - `JsonStoreProvider`: creates the store from `PersistenceConfig` and shows a placeholder until it is ready. A `SynchronousFuture` (memory) is applied synchronously.
+  - `IsWarmStartProvider`: replaces `WasAliveController`/`WasAliveTracker`. It writes a timestamp every 10 s. A start within 20 s of the last timestamp is "warm", and it flips back to cold after the remainder of those 20 s.
+  - `GlobalStateManager`: the core (see below).
+  - `Historiographer`: moved here from `persistence/`.
+
+### Widget tree
+`WerkbankApp`: `… → WerkbankAppInfo → AddonConfigProvider → JsonStoreProvider → IsWarmStartProvider → GlobalStateManager(registers Werkbank controllers) → WerkbankSettings.overwrite → UseCaseMetadataProvider → management layer → RootDescriptorFilter → RouterBuilder …`
+(`PanelControllerProvider` is gone, and `AddonConfigProvider` moved up so that `GlobalStateManager` can read the addons.)
+
+`DisplayApp`: `WerkbankEnvironmentProvider(display) → AddonConfigProvider → JsonStoreProvider → IsWarmStartProvider → GlobalStateManager(no Werkbank controllers) → DescriptorProvider(null) → management layer → UseCaseApp`.
+
+### `GlobalStateManager` lifecycle
+- `_updateControllers()` runs in `didChangeDependencies`, `didUpdateWidget` and `reassemble`, at most once per frame. It re-runs all registrations: Werkbank's under addon id `werkbank`, then each addon's under its id. For each type:
+  - Duplicate types are reported as errors.
+  - Removed types are disposed.
+  - Added types are created first and then `init<T>`ed. Init comes after all creations, so the `GlobalState` passed to `init` already contains every controller of the batch.
+  - `onUpdate` is called for **every** registration on every update. This is how addons push config such as `backgroundOptions` or `themeOptions` into a controller that outlives `AddonConfig` changes.
+- `GlobalStateConfig.initialize` runs once, after the first `_updateControllers`. Since `init` already loaded persisted state, `initialize` wins over persisted state.
+- Every controller's `build` wraps the child, nested in map order, each under a `GlobalObjectKey(controller)` so that adding or removing controllers keeps state. The child itself is under a `GlobalKey`.
+- `GlobalStateManager.of(context)` provides the `GlobalState` (internal). Addons use `AddonAccessor.globalStateOf`.
+- The store each controller gets is prefixed with `'<addonId>:'`, so the effective shared-prefs key is `<addonId>:<jsonStoreKey>`.
+
+## Design decisions
+
+- **Lookup by type, unique per app.** This matches how transient/retained use case state entries are keyed. `init<C>` receives the registered type so that generic helpers (`ValueNotifierGlobalStateController`) can create one InheritedWidget type per registration. That avoids rebuilding all dependents when any one value changes, which was the "too many rebuilds" fix in a991211.
+- **Registration is re-run instead of using a one-time factory.** The old `controllerMapFactory` ran once at startup, so hot reload or a changed `AddonConfig` couldn't add controllers or feed them new data. The old `AcknowledgedControllerImpl` even had a TODO about this. Now `register` is idempotent: create once, `onUpdate` every time.
+- **Why `GlobalStateController` is no longer a `ChangeNotifier`.** No commit message says why, so this is reconstructed from the code. Until d822bdb (2025-12-21), `GlobalStateController`/`PersistentController` extended `ChangeNotifier`, and persistence was triggered by `notifyListeners({bool hasJsonChanged = true})`. When panel sizing was migrated (5402720, the day before), `PanelController` had to forward its inner notifiers, including the panel animations, into `notifyListeners` (`Listenable.merge([...]).addListener(notifyListeners)`, never removed) with `// TODO: This updates too often, find a better way.`. Every animation tick caused a JSON write. d822bdb then did three things together:
+  1. It separated the persistence trigger from UI notifications (`jsonChangedListenable`).
+  2. It turned the base into a plain abstract class.
+  3. It added `ValueNotifierGlobalStateController extends ValueNotifier implements GlobalStateController`, which is only possible if the base doesn't extend `ChangeNotifier`, because Dart has single inheritance.
+
+  The next commit, e708884, removed the forwarding from `PanelController` and `SearchQueryController`. Points 1 and 2 would also work with a `ChangeNotifier` base, as long as `jsonChangedListenable` stays overridable. Only point 3 really depends on dropping it.
+- **Controllers may build widgets** (`build`, 365ba31). A controller can provide inherited widgets, animation tickers (`registerWithTickerProvider`) etc. without a separate management-layer entry. The order of the wrappers is undefined on purpose, so controllers must talk to each other through `GlobalState`, not through the widget tree.
+- **Persistence is separate from global state.** `PersistenceConfig` only decides *where* JSON goes. `GlobalStateConfig` decides *initial state* and warm-start behaviour. They were split in 83c8a85. The JSON keys were moved out of the register functions into the controllers (`jsonStoreKey`, b3d6200), and the prefixing by addon id avoids collisions between addons.
+- **Stored JSON is structured, not a string.** Controllers return `Object?`, and the store encodes it. Loading is lenient: ignore what doesn't match. There are no migrations, which matches the old "not backwards compatible on purpose" stance.
+- **Warm vs. cold start** is a first-class input to loading (`tryLoadFromJson(isWarmStart:)`). For example, the search query and the restored route are only restored on warm starts (hot restart, quick reload). `alwaysTreatLikeWarmStart` makes this deterministic in tests.
+- **Errors go to `Zone.current.handleUncaughtError`** (bbf6416) instead of `debugPrint`, so they show up in Werkbank's error handling and in tests.
+- **Components become controlled.** `WTabView` became stateless (`index`/`onIndexChanged`). `WResizablePanels` takes a `WPanelController` made of plain `ValueNotifier`s (widths and expanded flags), and the animation/layout logic moved into `_internal/panel_layout_handler.dart`. The app owns the state in `PanelController`/`PanelTabController`, which persist it.
+- **Addon state moves into the addons.** "Acknowledged" was core Werkbank state on `main` and is now registered by `AcknowledgedAddon` itself (controller + root-descriptor tracker + visit tracker as applicationOverlay entries). Background, theming and Werkbank theme replaced their `*Manager` widgets with controllers + `*Applier` widgets.
+- **`WerkbankTheme` → `WerkbankThemeData`** (theme extension) frees the name `WerkbankTheme` for the light/dark/system enum of the Werkbank theme addon. Theme names in the selector are now localized (`addons.werkbank_theme.themes.*`).
+
+## Migrated state
+
+| Controller | Registered by | Store key (effective) | On `main` | Notes |
+|---|---|---|---|---|
+| `HistoryController` | Werkbank | `werkbank:history` | `history` | Format changed: `{path: iso}` map, one entry per path (dedup), max 100 |
+| `SearchQueryController` | Werkbank | `werkbank:search_query` | `search_query` | Owns `TextEditingController` + `FocusNode`, stored as a plain string, restored only on warm start |
+| `SectionsController` | Werkbank | `werkbank:pane_tabs` | `panel_tabs` | Was `PanelTabsController`. Can read the legacy `{tabs: …}` wrapper, but the key changed anyway. Legacy `use_case`/`info` tab keys are no longer read |
+| `PanelTabController` | Werkbank | `werkbank:panel_tab` | (not persisted) | New: selected configuration panel tab |
+| `PanelController` | Werkbank | `werkbank:panel` | (not persisted) | New: panel widths and expanded state |
+| warm-start timestamp | `IsWarmStartProvider` | `werkbank:is_warm_start_timestamp` | `was_alive` | Raw store, not a controller |
+| `AcknowledgedController` | `AcknowledgedAddon` | `acknowledged:acknowledged` | `acknowledged` | Format changed: `{path: {firstPresent, hasBeenVisited}}`, only use cases |
+| `BackgroundController` | `BackgroundAddon` | `background:background` | (not persisted) | New persistence of the selected background |
+| `ThemeController` | `ThemingAddon` | `theming:theme` | (not persisted) | New persistence of the selected use case theme |
+| `WerkbankThemeController` | `WerkbankThemeAddon` | `werkbank_theme:werkbank_theme` | `werkbank_theme` | Was a raw string, now JSON |
+| `ReportController` | `ReportAddon` | `report:report` | `report` | Same format, now stored as JSON object instead of string |
+
+Not migrated yet: `AccessibilityManager`, `LocalizationManager`, `HotReloadEffectManager`, `ColorPickerManager`, `OrderingManager` and `PageTransitionEnablerManager` (see [Todo](#migration-of-remaining-state)). `ThemingAddon` still has its old management entry commented out.
+
+## Other changes in the branch
+- `Addon.registerGlobalStateControllers` added, `Addon.controllerMapFactory` removed.
+- `AddonAccessor.globalStateOf(context)` added. The persistence getters on `MaybeWerkbankAppAccessor`/`WerkbankAppOnlyAccessor` were removed.
+- `WerkbankApp` and `DisplayApp` gained `persistenceConfig` and `globalStateConfig`. `DisplayApp.singleUseCase` gained `persistenceConfig` only.
+- `DisplayApp` now waits for the `JsonStoreProvider` (synchronously for memory) and has a `GlobalStateManager`.
+- Recent history / acknowledged home components got empty-state texts (`noUseCasesVisited`, `noNewUseCases`). The theming selector has a `noTheme` text.
+- `ListenableSubscription` / `Listenable.listen` were added to `utils/`.
+- Tests `acknowledged_use_cases_test.dart`, `panel_tabs_persistant_data_test.dart` and `werkbank_history_test.dart` were removed together with the code they tested. `report_persistant_data_test.dart` was renamed to `report_data_test.dart`. The `WerkbankApp` accessor test was re-enabled.
+
+## Breaking changes so far
+
+### Persisted data (old settings are not restored)
+All keys changed because of the `<addonId>:` prefix, and several formats changed. After updating, users lose:
+- **Navigation history** (`history` → `werkbank:history`, new format). This also means the first start after the update is never treated as warm (`was_alive` → `werkbank:is_warm_start_timestamp`), so the last route and search query are not restored once.
+- **Section order and hidden sections** in the configuration panel (`panel_tabs` → `werkbank:pane_tabs`). Note that the new key is also misspelled relative to the old one, `pane` vs `panel`.
+- **Acknowledged ("recently added") state** (`acknowledged` → `acknowledged:acknowledged`, new format). On the first start after the update, all existing use cases count as "first startup" and are marked as visited, so nothing shows up as new.
+- **Werkbank theme choice** (`werkbank_theme` raw string → `werkbank_theme:werkbank_theme` JSON). Falls back to system.
+- **Accepted reports** (`report` → `report:report`). Already accepted changelog/feature reports show up again, and `firstTimeReportAddonWasExecuted` is reset. That changes which `NewContentReport`s count as "added recently".
+- Search query (`search_query` → `werkbank:search_query`). Only relevant on warm starts anyway.
+- The old keys stay as orphans in shared prefs. Nothing cleans them up.
+
+### Public API
+- `persistence/` barrel: removed `PersistentController`, `WerkbankPersistence` (+ `WerkbankPersistencePhase`, `PersistenceInitializing`, `PersistenceReady`, `PersistencePhaseWidgetBuilder`, `ControllerMapFactory`), `HistoryController` (old interface), `HistoryControllerImpl`, `WerkbankHistory`, `WerkbankHistoryEntry`, `Historiographer`, `AcknowledgedController`, `AcknowledgedControllerImpl`, `AcknowledgedDescriptors`, `AcknowledgedDescriptorEntry`, `AcknowledgedTracker`, `SearchQueryController` (old, moved and changed), `SearchQueryPersistentData`, `PanelTabsController`, `PanelTabsPersistentData`, `TabSectionData`, `PanelTab` (moved to `werkbank_app_global_state`), `WasAliveController`, `WasAlivePersistentData`, `WasAliveTracker`.
+- `Addon.controllerMapFactory` removed (it was `@experimental`).
+- Accessors removed: `MaybeWerkbankAppAccessor.maybeHistoryOf`, `.maybeAcknowledgedController`, `.maybePersistentControllerOf<T>`; `WerkbankAppOnlyAccessor.historyOf`, `.acknowledgedController`, `.persistentControllerOf<T>`. The replacement is `globalStateOf(context)` + extensions. `AcknowledgedController` is now internal to the addon, so it has no public replacement yet.
+- `BackgroundAddon.initialBackgroundOptionName` removed. Use `GlobalStateConfig.initialize` + `globalState.background`. `BackgroundManager` removed, `BackgroundController` added.
+- `ThemingManager` removed, `ThemeController` added.
+- `WerkbankThemeAddon.lightThemeName` / `darkThemeName` / `systemThemeName` removed. Replaced by the `WerkbankTheme` enum + `WerkbankThemeController`.
+- Theme extension class `WerkbankTheme` renamed to `WerkbankThemeData`, which affects `getThemeData`, `context.werkbankTheme` and `WerkbankSettings.werkbankThemeOf`. The name `WerkbankTheme` is now an enum.
+- Components: `WResizablePanels` requires a `controller: WPanelController`. `PanelController` (component), `PanelControllerProvider`, `PanelLayoutHandler` and `panel_utils.dart` were removed from the public API. `WTabView.initialIndex` was replaced by required `index` + `onIndexChanged`, and the widget is now stateless.
+- The `AddonConfigProvider` position in the `WerkbankApp` tree moved up. Code shouldn't rely on this, but it's a change.
+
+## Todo
+
+### Bugs / correctness
+- [ ] `JsonStoreProvider._initJsonStore` calls `RendererBinding.instance.deferFirstFrame()` only *after* awaiting the store and immediately allows it again, so the empty first frame is no longer prevented. On `main`, the deferral was in `initState`. Defer before the `await` (only for non-synchronous futures).
+- [ ] `IsWarmStartProvider`: `setState` in a `Future.delayed` callback without a `mounted` check. The future isn't cancellable either.
+- [ ] `GlobalStateManager._updateControllers`: if `createController` throws, `_controllersByType[type]!` in the init loop and in the `onUpdate` loop crashes. `onUpdate` is also called for duplicate registrations and is not wrapped in try/catch.
+- [ ] `GlobalStateManager`: `_InheritedGlobalState.updateShouldNotify` compares a freshly created `GlobalState` each build, so it is always true. Every `GlobalStateManager.of` dependent rebuilds whenever the manager rebuilds. Consider caching the `GlobalState` instance and only replacing it when the set of controllers changes.
+- [ ] `GlobalStateManager` removes types without catching errors in `dispose`, and `_subscriptionsByType` is never filled, so `_subscriptionsByType[type]!.cancel()` would throw on removal of any type. Remove the map or fill it.
+- [ ] The `GlobalState` given to a controller in `init`/`build` is a snapshot copy, so controllers registered later are missing from it (see the TODO in `global_state_controller.dart`). Decide whether `GlobalStateControllerData.globalState` should be live or removed.
+- [ ] `PanelController.jsonChangedListenable` returns a new `Listenable.merge` on every call, which violates the documented "same instance" contract. Cache it.
+- [ ] `WerkbankThemeApplier` (management layer) uses `SettingsControlSection.access`. Use `ManagementLayerEntry.access`. Also remove the `WerkbankTheme.system || _` default pattern.
+- [ ] `BackgroundController` / `ThemeController`: prevent setting an invalid option name (`// TODO: Prevent setting to invalid option.`). A persisted name that no longer exists is only corrected on the next `update*Options`. Decide whether `updateThemeOptions` should notify (`// TODO: Should we notify listeners here?`).
+- [ ] `ReportController`: `firstTimeReportAddonWasExecuted` is only persisted once a report is accepted (pre-existing on `main`). Also refactor `tryLoadFromJson` (`// TODO: Refactor this`) to report errors consistently with the other controllers, and rename `persistentData` (`// TODO: Rename`).
+- [ ] `SectionsController.addAndOrderSections` notifies, and therefore writes to prefs, on every call (`// TODO: Only notify when new are added?`).
+- [ ] Werkbank's own controllers are stored under the `werkbank:` prefix, so an addon with id `werkbank` would collide with them and with `is_warm_start_timestamp`. Reserve the id or use a different prefix scheme.
+
+### API design / open questions (from TODOs)
+- [ ] `GlobalStateManager.build`: decide on the `KeyedSubtree` GlobalKey safeguard (`// TODO: remove?`) and whether to use a copy of the `nested` package for nesting builders, also for addons.
+- [ ] `AddonAccessor.globalStateOf`: does it belong on `AddonAccessor`? (`// TODO: Does this belong here?`)
+- [ ] `GlobalState`: keep both `get` and `maybeGet` extension getters, or only one? (`global_state.dart`). Naming is inconsistent today, e.g. `maybeWerkbankThemeChoice` vs `werkbankTheme`, and `ThemeController.availableThemOptions` has a typo.
+- [ ] `GlobalStateControllerRegistry`: rename the type parameter `T` → `C` for consistency with `init<C>`.
+- [ ] `NotifiablePersistedGlobalStateControllerMixin`: add a variant that also implements `Listenable`?
+- [ ] `ValueNotifierGlobalStateController`: use it wherever possible (`// TODO: Use wherever possible.`). It is currently unused, and so is `NotifiablePersistedGlobalStateControllerMixin`. Either adopt them, e.g. for `PanelTabController`, `BackgroundController`, `ThemeController` and `WerkbankThemeController`, or drop them.
+- [ ] `PersistenceConfig`: the two leftover comments about initializations and `treatAsWarmStart` are outdated now that `GlobalStateConfig` covers them. Remove them.
+- [ ] `SectionsController.jsonStoreKey` is `'pane_tabs'` (`// TODO: Change key?`). Compatibility is broken anyway, so pick a clean key such as `sections` and drop the `_legacyTopLevelKey` handling.
+- [ ] `AcknowledgedAddon`: move the trackers to the management layer? (`// TODO: Move to management layer?`). Decide whether `AcknowledgedController` and its `GlobalState` extension should be public, so it can be set up with `GlobalStateConfig.initialize`.
+- [ ] `DisplayApp.singleUseCase` doesn't accept or forward `globalStateConfig`.
+- [ ] `_internal/src/routing/subpack.yaml` has a new unwanted dependency on `werkbank_app_global_state` (TODO there).
+- [ ] Decide whether `PanelController` (global state) and `WPanelController` (component) names are clear enough next to each other. Make the default panel widths configurable or move them to constants.
+
+### Migration of remaining state
+These are all management-layer `StatefulWidget` + `_Inherited*` + static `xOf`/`setX` managers (found with `class \w+Manager extends` in `addons/`). With the current API, every one of them fits the common case `extends GlobalStateController with ChangeNotifier, PersistedGlobalStateControllerMixin, SelfListeningPersistedGlobalStateControllerMixin`, or just `with ChangeNotifier` without persistence. None needs the external-listenable, `Notifiable…` or `ValueNotifier…` variants. Widgets that only exist to provide something into the tree stay as layer-entry "appliers", like `BackgroundApplier` and `WerkbankThemeApplier`. They can't move into `GlobalStateController.build`, because that is built above `WerkbankSettings.overwrite` and the layers.
+- [ ] `AccessibilityManager` (`accessibility/src/accessibility_manager.dart`, `// TODO: Use GlobalStateController`) → `AccessibilityController`: ChangeNotifier + persisted. It has 8 fields. Decide which to persist: probably `splitAxis`, `semanticsInspectionScope`, `showMergedSemanticsNodes`, `showHiddenSemanticsNodes`, maybe `textScaleFactor`/`boldText`. Persist `semanticsMode`/`simulatedColorBlindnessType` only on warm start, or not at all. Many call sites use the static `xOf`/`setX` methods. With one ChangeNotifier, any field change rebuilds all dependents, which is the same as the current single InheritedWidget.
+- [ ] `LocalizationManager` (`localization/src/localization_manager.dart`, `// TODO: Use GlobalStateController`) → `LocaleController`: ChangeNotifier + persisted, same as `ThemeController`. Register with `onUpdate: (c) => c.updateLocales(locales)` and reset an invalid selection there. Add a `GlobalState` extension, since `GlobalStateConfig` docs name the locale as a main use case for `DisplayApp` tests.
+- [ ] `HotReloadEffectManager` (`hot_reload_effect/src/hot_reload_effect_manager.dart`) → ChangeNotifier + persisted (`enabled`).
+- [ ] `OrderingManager` (`ordering/src/_internal/ordering_manager.dart`) → ChangeNotifier + persisted (`OrderOption`). Feed `fixedOrder` through `onUpdate`. Keep an applier in the management layer that provides `WerkbankSettings(orderOption: …)`.
+- [ ] `PageTransitionEnablerManager` (`page_transition/src/page_transition_addon.dart`) → ChangeNotifier + persisted (`enabled`). Keep an applier that provides `PageTransitionOptions`.
+- [ ] `ColorPickerManager` (`color_picker/src/_internal/color_picker_manager.dart`) → ChangeNotifier, **not persisted**. `selectedColor` changes on every mouse move and `enabled` is a transient mode. Alternatively, leave it as a widget: it has no reason to be accessible from `GlobalStateConfig.initialize`.
+- [ ] Check the remaining addons without a `*Manager` (debugging, viewer, constraints settings, …) for state that should be global or persisted.
+- [ ] `ThemingAddon`: remove the commented-out management layer entry.
+- [ ] `GlobalStateConfig`: "Add more places where global state is used" in the docs.
+
+### Documentation
+- [ ] Document `Addon.registerGlobalStateControllers`.
+- [ ] Document `GlobalStateControllerRegistry`, including where to get an instance.
+- [ ] Document `GlobalStateControllerData`.
+- [ ] Document the `GlobalStateController.build` super-call requirement and summarize the variants and when to use which.
+- [ ] Document `SelfListeningPersistedGlobalStateControllerMixin`, `NotifiablePersistedGlobalStateControllerMixin` and `ValueNotifierGlobalStateController`.
+- [ ] Document `JsonStore`, `MemoryStore` and `SharedPreferencesStore`.
+- [ ] Document `persistenceConfig` and `globalStateConfig` on `WerkbankApp` and `DisplayApp`.
+- [ ] Write a doc topic in `packages/werkbank/doc/` ("Writing Your Own Addons" or a new "Managing Global State" page) and update the existing addon docs that mention managers or persistence.
+- [ ] Update `.claude/CLAUDE.md`: the persistence, `Addon` API, accessor and bootstrap sections still describe `WerkbankPersistence`, `PersistentController` and `controllerMapFactory`.
+
+### Changelog / release
+- [ ] Finish the `0.20.0` CHANGELOG entry (TODOs inside). List the API breaks above, give the replacement for the removed accessors (`globalStateOf(context)` + extensions), mention `persistenceConfig`/`globalStateConfig`, the `WerkbankThemeData` rename, the `WTabView`/`WResizablePanels` API changes, and that persisted settings are reset once.
+- [ ] Optionally remove the orphaned old shared-prefs keys (`history`, `panel_tabs`, `acknowledged`, `werkbank_theme`, `report`, `search_query`, `was_alive`) on startup.
+
+### Tests
+- [ ] The removed tests (history, panel tabs/sections, acknowledged) have no replacement. Add round-trip tests for the new controllers' `toJson`/`tryLoadFromJson` and a `GlobalStateManager` test (registration, `onUpdate`, add/remove on `AddonConfig` change, error isolation, `initialize` order).
+- [ ] Run `fvm flutter analyze`, the tests and `subpack_analyzer` across the workspace (this summary was written without a successful analyzer run).

@@ -6,7 +6,6 @@ import 'package:werkbank/src/_internal/src/widgets/widgets.dart';
 import 'package:werkbank/src/addon_api/addon_api.dart';
 import 'package:werkbank/src/global_state/global_state.dart';
 import 'package:werkbank/src/persistence/persistence.dart';
-import 'package:werkbank/src/utils/utils.dart';
 
 class GlobalStateManager extends StatefulWidget {
   const GlobalStateManager({
@@ -42,7 +41,6 @@ class GlobalStateManager extends StatefulWidget {
 class _GlobalStateManagerState extends State<GlobalStateManager>
     with TickerProviderStateMixin {
   final Map<Type, _GlobalStateControllerWithAddon> _controllersByType = {};
-  final Map<Type, ListenableSubscription> _subscriptionsByType = {};
   late final JsonStore _jsonStore;
   bool _updatedControllersThisFrame = false;
   bool _isInitialized = false;
@@ -138,42 +136,56 @@ class _GlobalStateManagerState extends State<GlobalStateManager>
         .toList(growable: false);
 
     for (final type in removedTypes) {
-      _subscriptionsByType[type]!.cancel();
-      _subscriptionsByType.remove(type);
-      // We don't want others to use the protected `dispose` method,
-      // but we need to call it here.
-      // ignore: invalid_use_of_protected_member
-      _controllersByType[type]!.controller.dispose();
-      _controllersByType.remove(type);
-    }
-
-    for (final type in addedTypes) {
+      final controllerWithAddon = _controllersByType.remove(type)!;
       try {
-        final registration = registrationsByType[type]!;
-        final controller = registration.createController();
-        _controllersByType[type] = _GlobalStateControllerWithAddon(
-          controller: controller,
-          addonId: registration.addonId,
-        );
+        // We don't want others to use the protected `dispose` method,
+        // but we need to call it here.
+        // ignore: invalid_use_of_protected_member
+        controllerWithAddon.controller.dispose();
       } on Object catch (e, stackTrace) {
         Zone.current.handleUncaughtError(e, stackTrace);
       }
     }
 
+    final addedControllers =
+        <(_Registration, _GlobalStateControllerWithAddon)>[];
     for (final type in addedTypes) {
       final registration = registrationsByType[type]!;
-      final controllerWithAddon = _controllersByType[type]!;
-      final controller = controllerWithAddon.controller;
-      final data = _createGlobalStateControllerData(controllerWithAddon);
       try {
-        registration.init(controller, data);
+        final controllerWithAddon = _GlobalStateControllerWithAddon(
+          controller: registration.createController(),
+          addonId: registration.addonId,
+        );
+        _controllersByType[type] = controllerWithAddon;
+        addedControllers.add((registration, controllerWithAddon));
       } on Object catch (e, stackTrace) {
         Zone.current.handleUncaughtError(e, stackTrace);
       }
     }
 
-    for (final registration in registrations) {
-      registration.onUpdate(_controllersByType[registration.type]!.controller);
+    // All added controllers are created before any of them is initialized,
+    // so that the GlobalState passed to init contains all of them.
+    for (final (registration, controllerWithAddon) in addedControllers) {
+      final data = _createGlobalStateControllerData(controllerWithAddon);
+      try {
+        registration.init(controllerWithAddon.controller, data);
+      } on Object catch (e, stackTrace) {
+        Zone.current.handleUncaughtError(e, stackTrace);
+      }
+    }
+
+    for (final MapEntry(key: type, value: registration)
+        in registrationsByType.entries) {
+      final controllerWithAddon = _controllersByType[type];
+      if (controllerWithAddon == null) {
+        // Creating the controller failed. The error was already reported.
+        continue;
+      }
+      try {
+        registration.onUpdate(controllerWithAddon.controller);
+      } on Object catch (e, stackTrace) {
+        Zone.current.handleUncaughtError(e, stackTrace);
+      }
     }
 
     _updatedControllersThisFrame = true;

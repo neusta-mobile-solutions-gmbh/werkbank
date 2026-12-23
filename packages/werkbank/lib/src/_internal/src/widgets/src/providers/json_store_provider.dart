@@ -51,15 +51,21 @@ class _JsonStoreProviderState extends State<JsonStoreProvider> {
       return;
     }
 
-    final jsonStore = await jsonStoreFuture;
     // We defer the first frame
     // until the persistence is ready.
     // This way we avoid an empty first frame.
     RendererBinding.instance.deferFirstFrame();
-    setState(() {
-      _jsonStore = jsonStore;
-    });
-    RendererBinding.instance.allowFirstFrame();
+    try {
+      final jsonStore = await jsonStoreFuture;
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _jsonStore = jsonStore;
+      });
+    } finally {
+      RendererBinding.instance.allowFirstFrame();
+    }
   }
 
   @override

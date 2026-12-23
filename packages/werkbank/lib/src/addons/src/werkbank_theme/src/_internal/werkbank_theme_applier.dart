@@ -16,7 +16,7 @@ class WerkbankThemeApplier extends StatelessWidget {
   Widget build(BuildContext context) {
     final brightness = MediaQuery.platformBrightnessOf(context);
 
-    final werkbankThemeController = SettingsControlSection.access
+    final werkbankThemeController = ManagementLayerEntry.access
         .globalStateOf(context)
         .werkbankTheme;
     return ListenableBuilder(
@@ -42,7 +42,7 @@ class WerkbankThemeApplier extends StatelessWidget {
               colorScheme: lightColorScheme,
               textTheme: WerkbankTextTheme.standard(),
             ),
-            WerkbankTheme.system || _ => WerkbankThemeData(
+            WerkbankTheme.system => WerkbankThemeData(
               colorScheme: switch (brightness) {
                 Brightness.dark => darkColorScheme,
                 Brightness.light => lightColorScheme,

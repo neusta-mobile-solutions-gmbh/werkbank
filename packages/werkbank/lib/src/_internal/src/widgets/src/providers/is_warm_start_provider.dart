@@ -28,9 +28,11 @@ class IsWarmStartProvider extends StatefulWidget {
 class _IsWarmStartProviderState extends State<IsWarmStartProvider> {
   late final JsonStore jsonStore;
   late final Timer timer;
+  Timer? _warmStartEndTimer;
   late bool isWarmStart;
 
   static const _persistenceKey = 'werkbank:is_warm_start_timestamp';
+  static const _warmStartWindow = Duration(seconds: 20);
 
   @override
   void initState() {
@@ -44,16 +46,15 @@ class _IsWarmStartProviderState extends State<IsWarmStartProvider> {
       );
       if (lastShutdownTimestamp != null) {
         final now = DateTime.now().toUtc();
-        final difference = now.difference(lastShutdownTimestamp);
-        isWarmStart = difference < const Duration(seconds: 20);
+        final remainingWarmStartTime =
+            _warmStartWindow - now.difference(lastShutdownTimestamp);
+        isWarmStart = remainingWarmStartTime > Duration.zero;
         if (isWarmStart) {
-          unawaited(
-            Future<void>.delayed(difference).then((_) {
-              setState(() {
-                isWarmStart = false;
-              });
-            }),
-          );
+          _warmStartEndTimer = Timer(remainingWarmStartTime, () {
+            setState(() {
+              isWarmStart = false;
+            });
+          });
         }
       } else {
         isWarmStart = false;
@@ -74,6 +75,7 @@ class _IsWarmStartProviderState extends State<IsWarmStartProvider> {
   @override
   void dispose() {
     timer.cancel();
+    _warmStartEndTimer?.cancel();
     super.dispose();
   }
 

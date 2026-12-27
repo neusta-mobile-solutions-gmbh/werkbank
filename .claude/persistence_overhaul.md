@@ -139,7 +139,7 @@ Not migrated yet: `AccessibilityManager`, `LocalizationManager`, `HotReloadEffec
 ## Other changes in the branch
 - `Addon.registerGlobalStateControllers` added, `Addon.controllerMapFactory` removed.
 - `AddonAccessor.globalStateOf(context)` added. The persistence getters on `MaybeWerkbankAppAccessor`/`WerkbankAppOnlyAccessor` were removed.
-- `WerkbankApp` and `DisplayApp` gained `persistenceConfig` and `globalStateConfig`. `DisplayApp.singleUseCase` gained `persistenceConfig` only.
+- `WerkbankApp` and `DisplayApp` gained `persistenceConfig` and `globalStateConfig`. `DisplayApp.singleUseCase` forwards both.
 - `DisplayApp` now waits for the `JsonStoreProvider` (synchronously for memory) and has a `GlobalStateManager`.
 - Recent history / acknowledged home components got empty-state texts (`noUseCasesVisited`, `noNewUseCases`). The theming selector has a `noTheme` text.
 - `ListenableSubscription` / `Listenable.listen` were added to `utils/`.
@@ -200,7 +200,7 @@ All keys changed because of the `<addonId>:` prefix, and several formats changed
 - [ ] `AcknowledgedAddon`: move the trackers to the management layer? (`// TODO: Move to management layer?`).
 - [x] Make `AcknowledgedController` and its `GlobalState` extension public, so it can be set up with `GlobalStateConfig.initialize`. It moved from `src/_internal/` to `src/` of the addon.
 - [ ] `AcknowledgedController`: add something like `markAsNew(path)`, so `GlobalStateConfig.initialize` can make use cases show up as new (e.g. to demo the "recently added" home page component). Today the first start marks every existing use case as visited, and the public methods can only add use cases or mark them as visited.
-- [ ] `DisplayApp.singleUseCase` doesn't accept or forward `globalStateConfig`.
+- [x] `DisplayApp.singleUseCase` doesn't accept or forward `globalStateConfig`.
 - [ ] `_internal/src/routing/subpack.yaml` has a new unwanted dependency on `werkbank_app_global_state` (TODO there).
 - [ ] Decide whether `PanelController` (global state) and `WPanelController` (component) names are clear enough next to each other. `WPanelController` is exported through the `components` barrel. It can't be replaced by `PanelController`, because `components` must not depend on `werkbank_app_global_state` (which depends on `components`), and `WResizablePanels` is used standalone too (the `WResizablePanels` use case in `werkbank_werkbank`). Option: `PanelController ... implements WPanelController`, so it can be passed to `WResizablePanels` directly and the nested `wPanelController` disappears. Make the default panel widths configurable or move them to constants.
 

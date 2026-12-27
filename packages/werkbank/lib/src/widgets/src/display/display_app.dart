@@ -31,8 +31,8 @@ class DisplayApp extends StatelessWidget {
   /// A convenience constructor to create a [DisplayApp] with a
   /// [UseCaseDisplay] as child.
   ///
-  /// The [appConfig], [addonConfig] and [persistenceConfig] parameters are
-  /// passed to the [DisplayApp].
+  /// The [appConfig], [addonConfig], [persistenceConfig] and
+  /// [globalStateConfig] parameters are passed to the [DisplayApp].
   /// The [useCase], [initialMutation] and [layoutBuilder] parameters are
   /// passed to the [UseCaseDisplay].
   /// The [useCaseWrapper] parameter can be used to wrap the
@@ -42,6 +42,7 @@ class DisplayApp extends StatelessWidget {
     required AppConfig appConfig,
     required AddonConfig addonConfig,
     PersistenceConfig persistenceConfig = const PersistenceConfig.memory(),
+    GlobalStateConfig globalStateConfig = const GlobalStateConfig(),
     required UseCaseDescriptor useCase,
     UseCaseStateMutation? initialMutation,
     WrapperBuilder? layoutBuilder,
@@ -69,6 +70,7 @@ class DisplayApp extends StatelessWidget {
       appConfig: appConfig,
       addonConfig: addonConfig,
       persistenceConfig: persistenceConfig,
+      globalStateConfig: globalStateConfig,
       child: effectiveUseCaseDisplay,
     );
   }

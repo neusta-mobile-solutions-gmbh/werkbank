@@ -4,7 +4,8 @@ import 'package:werkbank/src/global_state/global_state.dart';
 
 // TODO: Use wherever possible.
 // TODO: document
-abstract class ValueGlobalStateController<T> extends GlobalStateController
+abstract class ValueGlobalStateController<T>
+    extends ChangeNotifierGlobalStateController
     implements ValueListenable<T> {
   ValueGlobalStateController(this._value);
 

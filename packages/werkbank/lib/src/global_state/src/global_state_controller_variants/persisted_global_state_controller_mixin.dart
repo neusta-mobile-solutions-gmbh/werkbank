@@ -14,8 +14,10 @@ import 'package:werkbank/src/utils/utils.dart';
 /// Once the [GlobalStateController] changes its state in a way that
 /// would change the value returned by [toJson], the [jsonChangedListenable]
 /// must notify its listeners.
-/// By default, this is the [GlobalStateController] itself, so calling
-/// [ChangeNotifier.notifyListeners] is enough.
+/// If the [GlobalStateController] is itself a [Listenable], for example a
+/// [ChangeNotifierGlobalStateController], consider also mixing in
+/// [SelfListeningPersistedGlobalStateControllerMixin], which uses the
+/// [GlobalStateController] itself as [jsonChangedListenable].
 ///
 /// Changes are not saved immediately, but debounced, so that frequent changes
 /// do not cause frequent writes.
@@ -33,16 +35,13 @@ mixin PersistedGlobalStateControllerMixin on GlobalStateController {
   /// A listenable that notifies its listeners if the value returned by
   /// [toJson] has changed.
   ///
-  /// Defaults to the [GlobalStateController] itself.
-  /// Override this if the state should be persisted at different times.
-  /// For example if only a subset of this controllers state is persisted,
-  /// you can override this to reduce unnecessary writes.
-  /// Also consider using [NotifiablePersistedGlobalStateControllerMixin]
-  /// for convenience.
+  /// See [SelfListeningPersistedGlobalStateControllerMixin] and
+  /// [NotifiablePersistedGlobalStateControllerMixin] for common
+  /// implementations.
   ///
   /// This getter is only read once, when the [GlobalStateController] is
   /// initialized. Returning a different [Listenable] later has no effect.
-  Listenable get jsonChangedListenable => this;
+  Listenable get jsonChangedListenable;
 
   @visibleForOverriding
   void tryLoadFromJson(Object? json, {required bool isWarmStart});

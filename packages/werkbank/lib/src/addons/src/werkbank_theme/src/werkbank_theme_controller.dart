@@ -6,8 +6,10 @@ enum WerkbankTheme {
   system,
 }
 
-class WerkbankThemeController extends GlobalStateController
-    with PersistedGlobalStateControllerMixin {
+class WerkbankThemeController extends ChangeNotifierGlobalStateController
+    with
+        PersistedGlobalStateControllerMixin,
+        SelfListeningPersistedGlobalStateControllerMixin {
   WerkbankThemeController();
 
   static const _lightThemeName = 'Werkbank Light';

@@ -2,8 +2,10 @@ import 'package:werkbank/src/global_state/global_state.dart';
 
 enum PanelTab { configure, inspect, settings }
 
-class PanelTabController extends GlobalStateController
-    with PersistedGlobalStateControllerMixin {
+class PanelTabController extends ChangeNotifierGlobalStateController
+    with
+        PersistedGlobalStateControllerMixin,
+        SelfListeningPersistedGlobalStateControllerMixin {
   PanelTab _selectedTab = PanelTab.configure;
 
   PanelTab get selectedTab => _selectedTab;

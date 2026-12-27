@@ -3,8 +3,10 @@ import 'dart:collection';
 import 'package:werkbank/src/global_state/global_state.dart';
 import 'package:werkbank/src/tree/tree.dart';
 
-class HistoryController extends GlobalStateController
-    with PersistedGlobalStateControllerMixin {
+class HistoryController extends ChangeNotifierGlobalStateController
+    with
+        PersistedGlobalStateControllerMixin,
+        SelfListeningPersistedGlobalStateControllerMixin {
   static const int maxHistorySize = 100;
 
   final Map<String, DateTime> _lastVisitTimeMap = {};

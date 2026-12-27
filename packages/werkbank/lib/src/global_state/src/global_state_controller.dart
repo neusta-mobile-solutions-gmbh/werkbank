@@ -13,10 +13,11 @@ import 'package:werkbank/src/global_state/global_state.dart';
 ///
 /// Also consider extending or mixing in one of the [GlobalStateController]
 /// variants, such as:
+/// - [ChangeNotifierGlobalStateController]
 /// - [ValueGlobalStateController]
 /// - [PersistedGlobalStateControllerMixin]
 /// - [NotifiablePersistedGlobalStateControllerMixin]
-abstract class GlobalStateController extends ChangeNotifier {
+abstract class GlobalStateController {
   /// Initializes the [GlobalStateController] after it has been created
   /// and registered.
   /// The type parameter [C] is the type under which this
@@ -31,12 +32,9 @@ abstract class GlobalStateController extends ChangeNotifier {
     GlobalStateControllerInitData data,
   ) {}
 
-  @override
   @protected
   @mustCallSuper
-  void dispose() {
-    super.dispose();
-  }
+  void dispose() {}
 
   // TODO: Document super call requirement.
   /// Builds a widget that can supplement the functionality of the

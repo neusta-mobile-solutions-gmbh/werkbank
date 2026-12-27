@@ -40,16 +40,18 @@ As far as I can tell from the code, commits and TODOs, the goals are:
 ### Subpacks
 - `persistence/` (public): `JsonStore` (`get`/`set` of JSON-compatible `Object?`; `set(null)` removes), `MemoryStore`, `SharedPreferencesStore` (JSON-encodes into string prefs; writes are fire-and-forget), `PersistenceConfig` (`.new` = shared prefs, `.memory()`). It depends only on `shared_preferences`.
 - `global_state/` (public, depends on `persistence`):
-  - `GlobalStateController`: abstract base that extends `ChangeNotifier`, with protected `init<C>(GlobalStateControllerInitData)`, `dispose()`, `build(context, GlobalStateControllerBuildData, child)`. Controllers call `notifyListeners()` to update the UI.
+  - `GlobalStateController`: plain abstract base (not a `Listenable`) with protected `init<C>(GlobalStateControllerInitData)`, `dispose()`, `build(context, GlobalStateControllerBuildData, child)`. How a controller is observed is up to the subclass.
   - `GlobalStateControllerInitData`: `jsonStore` (already prefixed for the registering addon), `isWarmStart`. There is deliberately no `GlobalState` in it.
   - `GlobalStateControllerBuildData`: `jsonStore`, `globalState`.
   - `GlobalStateControllerRegistry`: `register<T>(create, {onUpdate})`, `registerWithTickerProvider<T>(create(tickerProvider), {onUpdate})`.
   - `GlobalState`: `get<T>()` / `maybeGet<T>()`.
   - `GlobalStateConfig`: `initialize(GlobalState)`, `alwaysTreatLikeWarmStart`.
   - Variants:
-    - `PersistedGlobalStateControllerMixin`: `jsonStoreKey`, `jsonChangedListenable`, `tryLoadFromJson(json, isWarmStart:)`, `toJson()`. It loads in `init`. Each notification of `jsonChangedListenable` (re)starts a 500 ms debounce timer, and the save runs when it fires. Pending saves are flushed when the app becomes inactive (`AppLifecycleListener.onInactive`) and in `dispose`, so `toJson` can be called during `dispose`. A hot restart gives no notice, so changes from the last 500 ms before one are lost. That defaults to the controller itself, so `notifyListeners()` saves. Controllers whose state lives in other notifiers override it (`PanelController`, `SearchQueryController`).
+    - `ChangeNotifierGlobalStateController`: `extends GlobalStateController with ChangeNotifier`. The common case: the controller is observed as a whole and calls `notifyListeners()` to update the UI. Controllers whose UI listens to notifiers held by the controller (`PanelController`, `SearchQueryController`) extend `GlobalStateController` directly instead, so they don't expose a `Listenable` that never notifies.
+    - `PersistedGlobalStateControllerMixin`: `jsonStoreKey`, `jsonChangedListenable`, `tryLoadFromJson(json, isWarmStart:)`, `toJson()`. It loads in `init`. Each notification of `jsonChangedListenable` (re)starts a 500 ms debounce timer, and the save runs when it fires. Pending saves are flushed when the app becomes inactive (`AppLifecycleListener.onInactive`) and in `dispose`, so `toJson` can be called during `dispose`. A hot restart gives no notice, so changes from the last 500 ms before one are lost. `jsonChangedListenable` is abstract. Controllers that aren't `Listenable`s override it with their inner notifiers (`PanelController`, `SearchQueryController`).
+    - `SelfListeningPersistedGlobalStateControllerMixin`: `on PersistedGlobalStateControllerMixin, Listenable`, sets `jsonChangedListenable => this`, so `notifyListeners()` saves. Used by every `ChangeNotifierGlobalStateController` that is persisted.
     - `NotifiablePersistedGlobalStateControllerMixin`: an explicit `notifyJsonChanged()`. Currently unused.
-    - `ValueGlobalStateController<T>`: `extends GlobalStateController implements ValueListenable<T>`, with a `value` getter and a setter that notifies only on change. In `build`, it publishes its value through an `InheritedWidget` typed by the registered type, and widgets read it with `watch(context)`. The InheritedWidget is `_InheritedValue<C, T>`, where `C` is the registered type passed to `init<C>`, so no casts are needed. It can be combined with `PersistedGlobalStateControllerMixin`. Currently unused.
+    - `ValueGlobalStateController<T>`: `extends ChangeNotifierGlobalStateController implements ValueListenable<T>`, with a `value` getter and a setter that notifies only on change. In `build`, it publishes its value through an `InheritedWidget` typed by the registered type, and widgets read it with `watch(context)`. The InheritedWidget is `_InheritedValue<C, T>`, where `C` is the registered type passed to `init<C>`, so no casts are needed. It can be combined with `PersistedGlobalStateControllerMixin`. Currently unused.
 - `werkbank_app_global_state/` (public): Werkbank's own controllers (`HistoryController`, `SearchQueryController`, `SectionsController`, `PanelTabController` + `PanelTab`, `PanelController`) and the `WerkbankAppGlobalState` extension type via `globalState.werkbankApp` / `maybeWerkbankApp`. `maybeWerkbankApp` uses the presence of `SearchQueryController` to detect that it is running in a `WerkbankApp`.
 - `_internal/src/widgets`:
   - `JsonStoreProvider`: creates the store from `PersistenceConfig` and shows a placeholder until it is ready. A `SynchronousFuture` (memory) is applied synchronously.
@@ -78,12 +80,17 @@ As far as I can tell from the code, commits and TODOs, the goals are:
 
 - **Lookup by type, unique per app.** This matches how transient/retained use case state entries are keyed. `init<C>` receives the registered type so that generic helpers (`ValueGlobalStateController`) can create one InheritedWidget type per registration. That avoids rebuilding all dependents when any one value changes, which was the "too many rebuilds" fix in a991211.
 - **Registration is re-run instead of using a one-time factory.** The old `controllerMapFactory` ran once at startup, so hot reload or a changed `AddonConfig` couldn't add controllers or feed them new data. The old `AcknowledgedControllerImpl` even had a TODO about this. Now `register` is idempotent: create once, `onUpdate` every time.
-- **`GlobalStateController` extends `ChangeNotifier` (again).** It was removed and then re-added. No commit message says why it was removed, so this is reconstructed from the code. Until d822bdb (2025-12-21), `GlobalStateController`/`PersistentController` extended `ChangeNotifier`, and persistence was triggered by `notifyListeners({bool hasJsonChanged = true})`. When panel sizing was migrated (5402720, the day before), `PanelController` had to forward its inner notifiers, including the panel animations, into `notifyListeners` (`Listenable.merge([...]).addListener(notifyListeners)`, never removed) with `// TODO: This updates too often, find a better way.`. Every animation tick caused a JSON write. d822bdb then did three things together:
+- **`GlobalStateController` is not a `ChangeNotifier`; `ChangeNotifierGlobalStateController` is.** The base went back and forth. No commit message says why it was first removed, so this is reconstructed from the code. Until d822bdb (2025-12-21), `GlobalStateController`/`PersistentController` extended `ChangeNotifier`, and persistence was triggered by `notifyListeners({bool hasJsonChanged = true})`. When panel sizing was migrated (5402720, the day before), `PanelController` had to forward its inner notifiers, including the panel animations, into `notifyListeners` (`Listenable.merge([...]).addListener(notifyListeners)`, never removed) with `// TODO: This updates too often, find a better way.`. Every animation tick caused a JSON write. d822bdb then did three things together:
   1. It separated the persistence trigger from UI notifications (`jsonChangedListenable`).
   2. It turned the base into a plain abstract class.
   3. It added `ValueNotifierGlobalStateController extends ValueNotifier implements GlobalStateController`, which is only possible if the base doesn't extend `ChangeNotifier`, because Dart has single inheritance.
 
-  The next commit, e708884, removed the forwarding from `PanelController` and `SearchQueryController`. Points 1 and 2 would also work with a `ChangeNotifier` base, as long as `jsonChangedListenable` stays overridable. Only point 3 really depends on dropping it, and that variant is unused. So the base extends `ChangeNotifier` again, which removes `with ChangeNotifier` from every controller. The `ValueNotifier` variant was rebuilt as `ValueGlobalStateController<T> extends GlobalStateController implements ValueListenable<T>`. `jsonChangedListenable` now defaults to `this`, which made `SelfListeningPersistedGlobalStateControllerMixin` unnecessary, so it was removed. Controllers that wrap other notifiers (`PanelController`, `SearchQueryController`) are now `ChangeNotifier`s that never notify. Their UI listens to the inner notifiers, and their `jsonChangedListenable` points there too.
+  The next commit, e708884, removed the forwarding from `PanelController` and `SearchQueryController`. 7ecb43c then made the base extend `ChangeNotifier` again to remove the `with ChangeNotifier` boilerplate, rebuilt the `ValueNotifier` variant as `ValueGlobalStateController<T>`, and let `jsonChangedListenable` default to `this`, which removed `SelfListeningPersistedGlobalStateControllerMixin`. The cost was that `PanelController` and `SearchQueryController` became `ChangeNotifier`s that never notify, and every future controller with fine-grained notifiers (e.g. several `ValueListenable`s) would too. A public `addListener` that never fires is a silent trap. So the base is a plain class again: it is the registry's lifecycle contract (`init`/`build`/`dispose`), and observability is the subclass's business. The convenience moved into `ChangeNotifierGlobalStateController`, and `SelfListeningPersistedGlobalStateControllerMixin` is back, so `jsonChangedListenable` stays abstract and type-safe. Rejected alternatives:
+  - A `jsonChangedListenable => this` default with a runtime `Listenable` assert: not type-safe.
+  - Making the persisted mixin itself a `ChangeNotifier` (`on ChangeNotifier` or by delegation): the persisted controllers are exactly the ones whose UI may listen to inner notifiers.
+  - A `PersistedGlobalStateController extends ChangeNotifierGlobalStateController with PersistedGlobalStateControllerMixin` base: covers the common case, but every persisted `ValueGlobalStateController` (which will be common after the migration) would need the override again.
+
+  The real problem with the mixin was its name length, see [Renaming `GlobalStateController` to `Store`](#renaming-globalstatecontroller-to-store).
 - **Controllers may build widgets** (`build`, 365ba31). A controller can provide inherited widgets, animation tickers (`registerWithTickerProvider`) etc. without a separate management-layer entry. The order of the wrappers is undefined on purpose, so controllers must talk to each other through `GlobalState`, not through the widget tree.
 - **No `GlobalState` in `init`.** Init order is undefined and controllers can be added later, so a controller in `init` could see uninitialized controllers or miss later ones. `init` therefore gets `GlobalStateControllerInitData` without `GlobalState`. Other controllers are available in `build` (`GlobalStateControllerBuildData`) and to widgets, where the snapshot is refreshed on every rebuild of the manager. A live view of the controller map is not needed.
 - **Writes are debounced in the mixin**, not in the store. Every notification used to JSON-encode and call `setString`. On Linux, `shared_preferences` rewrites the whole prefs file synchronously on each set (`writeAsStringSync` in `_writePreferences`), so a panel drag or typing in the search rewrote it many times per second. The mixin waits 500 ms after the last notification. There is no hook before a hot restart, so that window is accepted as loss.
@@ -117,6 +124,48 @@ Notes:
 - Tickers don't need `build`: `registerWithTickerProvider` already gives a `TickerProvider` (the manager's `TickerProviderStateMixin`) to `AnimationController`s/`TabController`s created in the controller.
 - Layer entries are also below the manager, so they can rely on all controllers existing too.
 - A middle ground: keep `build`, but add the generic per-type `InheritedNotifier` anyway, and document what is (not) available in `build`'s context.
+
+### Renaming `GlobalStateController` to `Store`
+Every variant name repeats `GlobalStateController`, which makes names like `SelfListeningPersistedGlobalStateControllerMixin` (48 characters) unwieldy. Idea: keep the concept, but give the unit a short name. "Global state is made of stores." `Store` is the common term (MobX, Pinia, Redux) for a long-lived object that owns a slice of app state, notifies and optionally persists.
+
+| Today | Proposal |
+|---|---|
+| `GlobalStateController` | `Store` |
+| `ChangeNotifierGlobalStateController` | `ChangeNotifierStore` |
+| `ValueGlobalStateController<T>` | `ValueStore<T>` |
+| `PersistedGlobalStateControllerMixin` | `PersistedStoreMixin` |
+| `SelfListeningPersistedGlobalStateControllerMixin` | `SelfListeningPersistedStoreMixin` |
+| `NotifiablePersistedGlobalStateControllerMixin` | `NotifiablePersistedStoreMixin` |
+| `GlobalStateControllerRegistry` | `StoreRegistry` |
+| `GlobalStateControllerInitData` / `GlobalStateControllerBuildData` | `StoreInitData` / `StoreBuildData` |
+| `Addon.registerGlobalStateControllers` | `Addon.registerStores` |
+| `BackgroundController`, `HistoryController`, … | `BackgroundStore`, `HistoryStore`, … |
+| `global_state/` subpack | `store/` (or keep `global_state/`) |
+
+Persistence renames, so that "store" means only one thing ("a store holds state, a storage writes it"):
+
+| Today | Proposal |
+|---|---|
+| `JsonStore` | `JsonStorage` |
+| `MemoryStore` | `MemoryStorage` |
+| `SharedPreferencesStore` | `SharedPreferencesStorage` |
+| `PersistenceConfig.createJsonStore` | `PersistenceConfig.createJsonStorage` |
+| `GlobalStateControllerInitData.jsonStore` | `StoreInitData.jsonStorage` |
+| `PersistedGlobalStateControllerMixin.jsonStoreKey` | `PersistedStoreMixin.storageKey` |
+| `JsonStoreProvider` (internal) | `JsonStorageProvider` |
+
+The collection, config and manager. Two options:
+- Keep `GlobalState` (with `get<C>`/`maybeGet<C>`), `GlobalStateConfig`, `GlobalStateManager` and `AddonAccessor.globalStateOf`. "Global state" stays the umbrella term and these appear rarely.
+- Rename them to the store vocabulary: `GlobalState` → `Stores` (`stores.background`, `stores.werkbankApp.history`, `initialize: (stores) => …`, `access.storesOf(context)`), `GlobalStateConfig` → `StoreConfig` (`WerkbankApp.storeConfig`), `GlobalStateManager` → `StoreManager`. `StoreConfig` could be read as the config of a single store; `StoresConfig` would avoid that but reads worse.
+
+Drawbacks:
+- `Store` is a generic name exported from `werkbank.dart` and may collide with redux's or mobx's `Store` in a user's file (unlikely in Werkbank setup files; solvable with `hide`/prefixes).
+- It requires the persistence renames above.
+- Large mechanical rename across the branch, docs and this file.
+
+Optionally, mixins could describe behaviour instead of repeating the type, e.g. `SelfListeningPersistedStoreMixin` → `PersistOnNotifyMixin`.
+
+Alternatives considered: `GlobalController` (only saves 5 characters per name), `Model` (generic, confusable with `InheritedModel` and MVVM), `Service` (`BackgroundService` sounds like an OS service; implies behaviour, not state), anything with `App` (in Werkbank "app" means the use case's app: `AppConfig`, `UseCaseApp`), `Settings` (too narrow; `WerkbankSettings` exists).
 
 ## Migrated state
 
@@ -189,10 +238,10 @@ All keys changed because of the `<addonId>:` prefix, and several formats changed
 - [ ] `AddonAccessor.globalStateOf`: does it belong on `AddonAccessor`? (`// TODO: Does this belong here?`)
 - [ ] `GlobalState`: keep both `get` and `maybeGet` extension getters, or only one? (`global_state.dart`). Naming is inconsistent today, e.g. `maybeWerkbankThemeChoice` vs `werkbankTheme`, and `ThemeController.availableThemOptions` has a typo.
 - [x] `GlobalStateControllerRegistry`: rename the type parameter `T` → `C` for consistency with `init<C>`.
-- [ ] Simplify the variants now that the base is a `ChangeNotifier`:
-  - [x] Make `PersistedGlobalStateControllerMixin.jsonChangedListenable` default to `this` and remove `SelfListeningPersistedGlobalStateControllerMixin`. The common case is now `extends GlobalStateController with PersistedGlobalStateControllerMixin`.
+- [ ] Simplify the variants:
+  - [x] Make `GlobalStateController` a plain class again and move `ChangeNotifier` into `ChangeNotifierGlobalStateController`. Keep `jsonChangedListenable` abstract and use `SelfListeningPersistedGlobalStateControllerMixin` for `Listenable` controllers. The common case is `extends ChangeNotifierGlobalStateController with PersistedGlobalStateControllerMixin, SelfListeningPersistedGlobalStateControllerMixin`.
   - [ ] `NotifiablePersistedGlobalStateControllerMixin` (unused): drop it, or keep it for "persist without notifying the UI". The old TODO asked for a variant that also implements `Listenable`, which is now moot.
-  - [x] Rebuild `ValueNotifierGlobalStateController` as `ValueGlobalStateController<T> extends GlobalStateController implements ValueListenable<T>`, and resolve the cast TODO by giving `_InheritedValue` the value type as a second type parameter (`_InheritedValue<C, T>`).
+  - [x] Rebuild `ValueNotifierGlobalStateController` as `ValueGlobalStateController<T> extends ChangeNotifierGlobalStateController implements ValueListenable<T>`, and resolve the cast TODO by giving `_InheritedValue` the value type as a second type parameter (`_InheritedValue<C, T>`).
   - [ ] `ValueGlobalStateController`: use it wherever it fits (`// TODO: Use wherever possible.`), e.g. for `PanelTabController`, `WerkbankThemeController`, `HotReloadEffectManager` and `PageTransitionEnablerManager`, or drop it if the per-type `InheritedNotifier` below covers its use.
   - [ ] Let `GlobalStateManager` provide a per-registered-type `InheritedNotifier` for every controller (it knows `T` at registration). That gives a generic fine-grained `watch` for all controllers, replaces the `ValueNotifier` variant's mechanism and makes the `<C>` type parameter of `init` unnecessary.
 - [x] `PersistenceConfig`: the two leftover comments about initializations and `treatAsWarmStart` are outdated now that `GlobalStateConfig` covers them. Remove them.
@@ -205,7 +254,7 @@ All keys changed because of the `<addonId>:` prefix, and several formats changed
 - [ ] Decide whether `PanelController` (global state) and `WPanelController` (component) names are clear enough next to each other. `WPanelController` is exported through the `components` barrel. It can't be replaced by `PanelController`, because `components` must not depend on `werkbank_app_global_state` (which depends on `components`), and `WResizablePanels` is used standalone too (the `WResizablePanels` use case in `werkbank_werkbank`). Option: `PanelController ... implements WPanelController`, so it can be passed to `WResizablePanels` directly and the nested `wPanelController` disappears. Make the default panel widths configurable or move them to constants.
 
 ### Migration of remaining state
-These are all management-layer `StatefulWidget` + `_Inherited*` + static `xOf`/`setX` managers (found with `class \w+Manager extends` in `addons/`). With the current API, every one of them fits the common case `extends GlobalStateController with PersistedGlobalStateControllerMixin`, or a plain `extends GlobalStateController` without persistence. The single-value ones (hot reload effect, page transition, ordering, locale) could also use `ValueGlobalStateController<T>`. None needs an overridden `jsonChangedListenable` or `Notifiable…`. Widgets that only exist to provide something into the tree stay as layer-entry "appliers", like `BackgroundApplier` and `WerkbankThemeApplier`. They can't move into `GlobalStateController.build`, because that is built above `WerkbankSettings.overwrite` and the layers.
+These are all management-layer `StatefulWidget` + `_Inherited*` + static `xOf`/`setX` managers (found with `class \w+Manager extends` in `addons/`). With the current API, every one of them fits the common case `extends ChangeNotifierGlobalStateController with PersistedGlobalStateControllerMixin, SelfListeningPersistedGlobalStateControllerMixin`, or a plain `extends ChangeNotifierGlobalStateController` without persistence. The single-value ones (hot reload effect, page transition, ordering, locale) could also use `ValueGlobalStateController<T>`. None needs a custom `jsonChangedListenable` or `Notifiable…`. Widgets that only exist to provide something into the tree stay as layer-entry "appliers", like `BackgroundApplier` and `WerkbankThemeApplier`. They can't move into `GlobalStateController.build`, because that is built above `WerkbankSettings.overwrite` and the layers.
 - [ ] `AccessibilityManager` (`accessibility/src/accessibility_manager.dart`, `// TODO: Use GlobalStateController`) → `AccessibilityController`: ChangeNotifier + persisted. It has 8 fields. Decide which to persist: probably `splitAxis`, `semanticsInspectionScope`, `showMergedSemanticsNodes`, `showHiddenSemanticsNodes`, maybe `textScaleFactor`/`boldText`. Persist `semanticsMode`/`simulatedColorBlindnessType` only on warm start, or not at all. Many call sites use the static `xOf`/`setX` methods. With one ChangeNotifier, any field change rebuilds all dependents, which is the same as the current single InheritedWidget.
 - [ ] `LocalizationManager` (`localization/src/localization_manager.dart`, `// TODO: Use GlobalStateController`) → `LocaleController`: ChangeNotifier + persisted, same as `ThemeController`. Register with `onUpdate: (c) => c.updateLocales(locales)` and reset an invalid selection there. Add a `GlobalState` extension, since `GlobalStateConfig` docs name the locale as a main use case for `DisplayApp` tests.
 - [ ] `HotReloadEffectManager` (`hot_reload_effect/src/hot_reload_effect_manager.dart`) → ChangeNotifier + persisted (`enabled`).
@@ -223,7 +272,7 @@ These are all management-layer `StatefulWidget` + `_Inherited*` + static `xOf`/`
 - [ ] Document `GlobalStateControllerRegistry`, including where to get an instance.
 - [ ] Document `GlobalStateControllerInitData` and `GlobalStateControllerBuildData`.
 - [ ] Document the `GlobalStateController.build` super-call requirement and summarize the variants and when to use which.
-- [ ] Document `NotifiablePersistedGlobalStateControllerMixin` and `ValueGlobalStateController`.
+- [ ] Document `NotifiablePersistedGlobalStateControllerMixin` and `ValueGlobalStateController`. (`SelfListeningPersistedGlobalStateControllerMixin` and `ChangeNotifierGlobalStateController` have short docs.)
 - [ ] Document `JsonStore`, `MemoryStore` and `SharedPreferencesStore`.
 - [ ] Document `persistenceConfig` and `globalStateConfig` on `WerkbankApp` and `DisplayApp`.
 - [ ] Write a doc topic in `packages/werkbank/doc/` ("Writing Your Own Addons" or a new "Managing Global State" page) and update the existing addon docs that mention managers or persistence.

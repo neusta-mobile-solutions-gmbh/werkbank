@@ -355,8 +355,8 @@ class _GlobalStateImpl extends GlobalState {
   final Map<Type, GlobalStateController> _controllersByType;
 
   @override
-  T? maybeGet<T extends GlobalStateController>() {
-    return _controllersByType[T] as T?;
+  C? maybeGet<C extends GlobalStateController>() {
+    return _controllersByType[C] as C?;
   }
 }
 

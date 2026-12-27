@@ -18,14 +18,14 @@ import 'package:werkbank/src/global_state/global_state.dart';
 /// those convenience getters to access and modify the controllers.
 abstract class GlobalState {
   /// {@template werkbank.global_state_locator.get}
-  /// Returns the [GlobalStateController] with the given type [T] that was
+  /// Returns the [GlobalStateController] with the given type [C] that was
   /// registered in the [GlobalStateControllerRegistry].
   /// {@endtemplate}
-  T get<T extends GlobalStateController>() {
-    final controller = maybeGet<T>();
+  C get<C extends GlobalStateController>() {
+    final controller = maybeGet<C>();
     if (controller == null) {
       throw StateError(
-        'No GlobalStateController of type $T was registered in the '
+        'No GlobalStateController of type $C was registered in the '
         'GlobalStateControllerRegistry.',
       );
     }
@@ -34,6 +34,6 @@ abstract class GlobalState {
 
   /// {@macro werkbank.global_state_locator.get}
   ///
-  /// If no controller of type [T] was registered, returns `null`.
-  T? maybeGet<T extends GlobalStateController>();
+  /// If no controller of type [C] was registered, returns `null`.
+  C? maybeGet<C extends GlobalStateController>();
 }

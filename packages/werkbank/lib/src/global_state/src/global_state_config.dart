@@ -47,12 +47,17 @@ class GlobalStateConfig {
   /// depends on data from the Addon that registers it.
   final void Function(GlobalState globalState)? initialize;
 
-  /// If true, the [GlobalStateController] will always have their
-  /// [GlobalStateController.tryLoadFromJson] called with
-  /// `isWarmStart` set to `true` on startup.
+  /// If true, every startup is treated as a warm start.
   ///
   /// A warm start is when the app is restarted right after it was closed,
   /// for example on a hot restart.
+  ///
+  /// Whether the current startup is a warm start is passed to
+  /// [GlobalStateController]s as [GlobalStateControllerInitData.isWarmStart]
+  /// in [GlobalStateController.init].
+  /// The [PersistedGlobalStateControllerMixin] forwards it to
+  /// [PersistedGlobalStateControllerMixin.tryLoadFromJson] as `isWarmStart`
+  /// when loading the persisted state.
   ///
   /// Some [GlobalStateController]s may choose to not load some state on a cold
   /// start.

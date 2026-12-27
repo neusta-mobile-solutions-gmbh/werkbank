@@ -19,5 +19,6 @@ class GlobalStateControllerInitData {
 
   // TODO: Add rawJsonStore without prefix to implement backwards compatibility?
 
+  // TODO: Doc
   final bool isWarmStart;
 }

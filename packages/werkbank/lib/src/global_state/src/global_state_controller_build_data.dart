@@ -6,10 +6,8 @@ class GlobalStateControllerBuildData {
   GlobalStateControllerBuildData({
     required this.jsonStore,
     required this.globalState,
-    required this.isWarmStart,
   });
 
   final JsonStore jsonStore;
   final GlobalState globalState;
-  final bool isWarmStart;
 }

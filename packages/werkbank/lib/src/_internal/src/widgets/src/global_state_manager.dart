@@ -234,7 +234,6 @@ class _GlobalStateManagerState extends State<GlobalStateManager>
           final data = GlobalStateControllerBuildData(
             jsonStore: _createJsonStore(controllerWithAddon),
             globalState: globalState,
-            isWarmStart: IsWarmStartProvider.read(context),
           );
           // We don't want others to use the protected `build` method,
           // but we need to call it here.

@@ -42,7 +42,7 @@ As far as I can tell from the code, commits and TODOs, the goals are:
 - `global_state/` (public, depends on `persistence`):
   - `GlobalStateController`: abstract base that extends `ChangeNotifier`, with protected `init<C>(GlobalStateControllerInitData)`, `dispose()`, `build(context, GlobalStateControllerBuildData, child)`. Controllers call `notifyListeners()` to update the UI.
   - `GlobalStateControllerInitData`: `jsonStore` (already prefixed for the registering addon), `isWarmStart`. There is deliberately no `GlobalState` in it.
-  - `GlobalStateControllerBuildData`: `jsonStore`, `globalState`, `isWarmStart`.
+  - `GlobalStateControllerBuildData`: `jsonStore`, `globalState`.
   - `GlobalStateControllerRegistry`: `register<T>(create, {onUpdate})`, `registerWithTickerProvider<T>(create(tickerProvider), {onUpdate})`.
   - `GlobalState`: `get<T>()` / `maybeGet<T>()`.
   - `GlobalStateConfig`: `initialize(GlobalState)`, `alwaysTreatLikeWarmStart`.

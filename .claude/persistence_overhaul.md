@@ -188,7 +188,7 @@ All keys changed because of the `<addonId>:` prefix, and several formats changed
 - [ ] `GlobalStateManager.build`: decide on the `KeyedSubtree` GlobalKey safeguard (`// TODO: remove?`) and whether to use a copy of the `nested` package for nesting builders, also for addons.
 - [ ] `AddonAccessor.globalStateOf`: does it belong on `AddonAccessor`? (`// TODO: Does this belong here?`)
 - [ ] `GlobalState`: keep both `get` and `maybeGet` extension getters, or only one? (`global_state.dart`). Naming is inconsistent today, e.g. `maybeWerkbankThemeChoice` vs `werkbankTheme`, and `ThemeController.availableThemOptions` has a typo.
-- [ ] `GlobalStateControllerRegistry`: rename the type parameter `T` → `C` for consistency with `init<C>`.
+- [x] `GlobalStateControllerRegistry`: rename the type parameter `T` → `C` for consistency with `init<C>`.
 - [ ] Simplify the variants now that the base is a `ChangeNotifier`:
   - [x] Make `PersistedGlobalStateControllerMixin.jsonChangedListenable` default to `this` and remove `SelfListeningPersistedGlobalStateControllerMixin`. The common case is now `extends GlobalStateController with PersistedGlobalStateControllerMixin`.
   - [ ] `NotifiablePersistedGlobalStateControllerMixin` (unused): drop it, or keep it for "persist without notifying the UI". The old TODO asked for a variant that also implements `Listenable`, which is now moot.

@@ -291,38 +291,38 @@ class _GlobalStateControllerRegistryImpl
   late String addonId;
 
   @override
-  void register<T extends GlobalStateController>(
-    T Function() createController, {
-    void Function(T controller)? onUpdate,
+  void register<C extends GlobalStateController>(
+    C Function() createController, {
+    void Function(C controller)? onUpdate,
   }) {
     _registrations.add(
       _Registration(
-        type: T,
+        type: C,
         createController: createController,
-        onUpdate: (controller) => onUpdate?.call(controller as T),
+        onUpdate: (controller) => onUpdate?.call(controller as C),
         // We don't want others to use the protected `init` method,
         // but we need to call it here.
         // ignore: invalid_use_of_protected_member
-        init: (controller, data) => controller.init<T>(data),
+        init: (controller, data) => controller.init<C>(data),
         addonId: addonId,
       ),
     );
   }
 
   @override
-  void registerWithTickerProvider<T extends GlobalStateController>(
-    T Function(TickerProvider tickerProvider) createController, {
-    void Function(T controller)? onUpdate,
+  void registerWithTickerProvider<C extends GlobalStateController>(
+    C Function(TickerProvider tickerProvider) createController, {
+    void Function(C controller)? onUpdate,
   }) {
     _registrations.add(
       _Registration(
-        type: T,
+        type: C,
         createController: () => createController(tickerProvider),
-        onUpdate: (controller) => onUpdate?.call(controller as T),
+        onUpdate: (controller) => onUpdate?.call(controller as C),
         // We don't want others to use the protected `init` method,
         // but we need to call it here.
         // ignore: invalid_use_of_protected_member
-        init: (controller, data) => controller.init<T>(data),
+        init: (controller, data) => controller.init<C>(data),
         addonId: addonId,
       ),
     );

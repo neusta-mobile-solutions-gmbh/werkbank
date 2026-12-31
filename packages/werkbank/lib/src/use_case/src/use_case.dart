@@ -8,7 +8,7 @@ class UseCase {
   /// A key for widget tests to verify that
   /// the UseCase widget has been built.
   /// See display_test.dart for an example.
-  static Key key = UniqueKey();
+  static final Key key = UniqueKey();
 
   /// Gets the [UseCaseMetadata] of the current use case.
   static UseCaseMetadata metaDataOf(BuildContext context) {

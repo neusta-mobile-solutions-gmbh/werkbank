@@ -152,6 +152,34 @@ Optionally, mixins could describe behaviour instead of repeating the type, e.g. 
 
 Alternatives considered: `GlobalController` (only saves 5 characters per name), `Model` (generic, confusable with `InheritedModel` and MVVM), `Service` (`BackgroundService` sounds like an OS service; implies behaviour, not state), anything with `App` (in Werkbank "app" means the use case's app: `AppConfig`, `UseCaseApp`), `Settings` (too narrow; `WerkbankSettings` exists).
 
+### Keeping addon config out of controllers
+`LocaleController`, `BackgroundController` and `ThemeController` copy the available options from their addon into the controller (`updateLocales`/`updateBackgroundOptions`/`updateThemeOptions` via `onUpdate`) and keep the selection valid against that copy. That causes several problems:
+- Two copies have to be kept in sync, and the controller has to notify when the copy changes, not only when the selection does. Otherwise the selector dropdowns show outdated options (fixed in `LocaleController.updateLocales` by comparing the lists; `ThemeController`/`BackgroundController` still have the bug).
+- Persisted state is loaded in `init`, before the options are known, so it has to be kept aside until the first `onUpdate` (`LocaleController._loadedLanguageTag`).
+- Removing an option (an edit plus hot reload, switching `AddonConfig`s) overwrites the stored selection for good.
+- Because options and selection are both state, the controllers can't be `ValueGlobalStateController`s with a fine-grained `watch`. An `InheritedModel` would work, but is overkill just to watch a copy of the config.
+
+Idea: options are addon config, not controller state. The controller only holds the user's selection, and readers resolve it against the addon's options.
+- `LocaleController extends ValueGlobalStateController<Locale?>`, `BackgroundController`/`ThemeController extends ValueGlobalStateController<String?>` (option name), persisted. `null` means "default".
+- Setting a value that isn't among the options is allowed. It is stored, but resolves to the fallback while the option is missing, and takes effect again once it comes back.
+- The resolution lives in the controller as a method that takes the options, e.g. `Locale resolve(Locale? selected, List<Locale> availableLocales)` (the selected locale if available, otherwise `availableLocales.first`). Fallbacks: locale → first locale, theme → first option (as today), background → use case default (as for `null` today).
+- The addon passes only the data to its widgets, not `this`, as `LocalizationsApplier(localizationsDelegates: …)` already does. The layer and section builders are closures in the addon, so they are rebuilt with the current addon instance when the `AddonConfig` changes. A widget then does `controller.resolve(controller.watch(context), locales)`. Code outside the addon (third-party addons, tests) can get the options through `access.addonByIdOf(context, addonId)` (needs a cast).
+- `BackgroundApplier`/`BackgroundDropdown` get `backgroundOptions` as a parameter. The applier needs it anyway to resolve a `NamedBackgroundOption` from the use case metadata (today `controller.backgroundOptionByName`). A name → option map could be built once in the addon's constructor.
+- Selectors must show the resolved value, since a `WDropdown` whose value matches no item breaks.
+- `Locale` has no parser for language tags, so it would be persisted as a map (`languageCode`/`scriptCode`/`countryCode`).
+
+For it:
+- No copy to keep in sync, no notify-on-options-change, no load-before-options workaround.
+- A preference survives options that are missing for a while.
+- Fine-grained `watch` through `ValueGlobalStateController`.
+- Most of todo 8 disappears: there's nothing to validate on set, and the "should `updateThemeOptions` notify?" question goes away with the method.
+
+Against it:
+- Stored and effective value differ. `controller.value` may be an option that isn't offered, so readers must always resolve, ideally only through the controller's `resolve`.
+- A typo in `GlobalStateConfig.initialize` silently falls back instead of failing.
+
+Open question: remove `onUpdate`? These three controllers are its only callers, and the planned `OrderingManager` migration (feeding `fixedOrder` through `onUpdate`) would follow the same pattern instead. Either drop it from `GlobalStateControllerRegistry` (simpler API, and the design decision "Registration is re-run instead of using a one-time factory" would need rewording), or keep it for third-party addons that really need to push config into a controller.
+
 ## Migrated state
 
 | Controller | Registered by | Store key (effective) | On `main` | Notes |
@@ -215,7 +243,7 @@ All keys changed because of the `<addonId>:` prefix, and several formats changed
 - [x] 5: `GlobalStateManager` removes types without catching errors in `dispose`, and `_subscriptionsByType` is never filled, so `_subscriptionsByType[type]!.cancel()` would throw on removal of any type. Remove the map or fill it. Fixed by removing it: it is a leftover from before 365ba31, when the manager subscribed to each controller's `jsonChangedListenable` itself. That subscription now lives in `PersistedGlobalStateControllerMixin`, so the manager has nothing to store there. Removal now uses the return value of `_controllersByType.remove` and catches errors from `dispose`.
 - [x] 6: The `GlobalState` given to a controller in `init`/`build` is a snapshot copy, so controllers registered later are missing from it. Fixed by removing it from `init` (`GlobalStateControllerInitData`). The `build` snapshot is recreated on every build of the manager, which also happens when controllers are added.
 - [x] 7: `WerkbankThemeApplier` (management layer) uses `SettingsControlSection.access`. Use `ManagementLayerEntry.access`. Also remove the `WerkbankTheme.system || _` default pattern.
-- [ ] 8: `BackgroundController` / `ThemeController`: prevent setting an invalid option name (`// TODO: Prevent setting to invalid option.`). A persisted name that no longer exists is only corrected on the next `update*Options`. Decide whether `updateThemeOptions` should notify (`// TODO: Should we notify listeners here?`).
+- [ ] 8: `BackgroundController` / `ThemeController`: prevent setting an invalid option name (`// TODO: Prevent setting to invalid option.`). A persisted name that no longer exists is only corrected on the next `update*Options`. Decide whether `updateThemeOptions` should notify (`// TODO: Should we notify listeners here?`). It must, or the selector shows outdated options. See [Keeping addon config out of controllers](#keeping-addon-config-out-of-controllers), which would make this todo obsolete.
 - [ ] 9: `ReportController`: `firstTimeReportAddonWasExecuted` is only persisted once a report is accepted (pre-existing on `main`). Also refactor `tryLoadFromJson` (`// TODO: Refactor this`) to report errors consistently with the other controllers, and rename `persistentData` (`// TODO: Rename`).
 - [ ] 10: `SectionsController.addAndOrderSections` notifies, and therefore writes to prefs, on every call (`// TODO: Only notify when new are added?`).
 - [ ] 11: Werkbank's own controllers are stored under the `werkbank:` prefix, so an addon with id `werkbank` would collide with them and with `is_warm_start_timestamp`. Reserve the id or use a different prefix scheme.

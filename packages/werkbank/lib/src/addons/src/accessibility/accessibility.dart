@@ -2,4 +2,4 @@
 
 export 'src/accessibility_addon.dart';
 export 'src/accessibility_composition.dart';
-export 'src/accessibility_manager.dart';
+export 'src/accessibility_controller.dart';

@@ -10,6 +10,7 @@ import 'package:werkbank/src/addons/src/accessibility/src/_internal/semantics_in
 import 'package:werkbank/src/addons/src/accessibility/src/_internal/semantics_monitor.dart';
 import 'package:werkbank/src/addons/src/accessibility/src/_internal/simulated_color_blindness_type_control.dart';
 import 'package:werkbank/src/addons/src/accessibility/src/_internal/text_scale_factor_control.dart';
+import 'package:werkbank/src/global_state/global_state.dart';
 import 'package:werkbank/src/use_case/use_case.dart';
 import 'package:werkbank/src/utils/utils.dart';
 
@@ -20,15 +21,13 @@ class AccessibilityAddon extends Addon {
   static const addonId = 'accessibility';
 
   @override
+  void registerGlobalStateControllers(GlobalStateControllerRegistry registry) {
+    registry.register(AccessibilityController.new);
+  }
+
+  @override
   AddonLayerEntries get layers {
     return AddonLayerEntries(
-      management: [
-        ManagementLayerEntry(
-          id: 'accessibility_manager',
-          sortHint: SortHint.beforeMost,
-          builder: (context, child) => AccessibilityManager(child: child),
-        ),
-      ],
       useCaseOverlay: [
         UseCaseOverlayLayerEntry(
           id: 'semantics_overlay',
@@ -39,15 +38,20 @@ class AccessibilityAddon extends Addon {
       affiliationTransition: [
         AffiliationTransitionLayerEntry(
           id: 'accessibility_affiliation_transition',
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(
-              textScaler: TextScaler.linear(
-                AccessibilityManager.textScaleFactorOf(context),
+          builder: (context, child) {
+            final accessibility = AffiliationTransitionLayerEntry.access
+                .globalStateOf(context)
+                .accessibility;
+            return MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: TextScaler.linear(
+                  accessibility.watchTextScaleFactor(context),
+                ),
+                boldText: accessibility.watchBoldText(context),
               ),
-              boldText: AccessibilityManager.boldTextOf(context),
-            ),
-            child: child,
-          ),
+              child: child,
+            );
+          },
         ),
         AffiliationTransitionLayerEntry(
           id: 'colorblindness_overlay',
@@ -62,9 +66,13 @@ class AccessibilityAddon extends Addon {
           sortHint: const SortHint(1000000000000),
           builder: (context, child) {
             return IncludeInSemanticsMonitor(
-              include:
-                  AccessibilityManager.semanticsInspectionScopeOf(context) ==
-                  SemanticsInspectionScope.app,
+              include: switch (AffiliationTransitionLayerEntry.access
+                  .globalStateOf(context)
+                  .accessibility
+                  .watchSemanticsInspectionScope(context)) {
+                SemanticsInspectionScope.useCase => false,
+                SemanticsInspectionScope.app => true,
+              },
               child: child,
             );
           },
@@ -78,9 +86,13 @@ class AccessibilityAddon extends Addon {
           sortHint: const SortHint(-1000000000000),
           builder: (context, child) {
             return IncludeInSemanticsMonitor(
-              include:
-                  AccessibilityManager.semanticsInspectionScopeOf(context) ==
-                  SemanticsInspectionScope.useCase,
+              include: switch (UseCaseLayerEntry.access
+                  .globalStateOf(context)
+                  .accessibility
+                  .watchSemanticsInspectionScope(context)) {
+                SemanticsInspectionScope.useCase => true,
+                SemanticsInspectionScope.app => false,
+              },
               child: child,
             );
           },

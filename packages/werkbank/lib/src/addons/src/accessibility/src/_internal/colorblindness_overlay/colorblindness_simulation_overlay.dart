@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:werkbank/src/addon_api/addon_api.dart';
 import 'package:werkbank/src/addons/src/accessibility/accessibility.dart';
 
 class ColorBlindnessSimulationOverlay extends StatefulWidget {
@@ -20,8 +21,10 @@ class _ColorBlindnessSimulationOverlayState
 
   @override
   Widget build(BuildContext context) {
-    final simulatedColorBlindnessType =
-        AccessibilityManager.simulatedColorBlindnessTypeOf(context);
+    final simulatedColorBlindnessType = AffiliationTransitionLayerEntry.access
+        .globalStateOf(context)
+        .accessibility
+        .watchSimulatedColorBlindnessType(context);
     Widget result = KeyedSubtree(
       key: _childKey,
       child: widget.child,

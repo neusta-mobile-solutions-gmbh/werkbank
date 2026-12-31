@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:werkbank/src/_internal/src/localizations/localizations.dart';
+import 'package:werkbank/src/addon_api/addon_api.dart';
 import 'package:werkbank/src/addons/src/accessibility/accessibility.dart';
 import 'package:werkbank/src/components/components.dart';
 
@@ -15,7 +16,10 @@ class SemanticsModeControl extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final mode = AccessibilityManager.semanticsModeOf(context);
+    final accessibility = InspectControlSection.access
+        .globalStateOf(context)
+        .accessibility;
+    final mode = accessibility.watchSemanticsMode(context);
     return WControlItem(
       title: Text(
         context.sL10n.addons.accessibility.controls.semanticsMode.name,
@@ -25,10 +29,7 @@ class SemanticsModeControl extends StatelessWidget {
         // the right width-constraints.
         value: mode,
         onChanged: (value) {
-          AccessibilityManager.setSemanticsMode(
-            context,
-            value,
-          );
+          accessibility.semanticsMode.value = value;
         },
         items: [
           for (final mode in _options)

@@ -125,8 +125,10 @@ class _SemanticsInspectorTreeState extends State<SemanticsInspectorTree> {
   Widget build(BuildContext context) {
     final theme = context.werkbankTheme;
     final semanticsInspectorController = _semanticsInspectorController!;
-    final showMergeSemanticsNodes =
-        AccessibilityManager.showMergedSemanticsNodesOf(context);
+    final showMergeSemanticsNodes = InspectControlSection.access
+        .globalStateOf(context)
+        .accessibility
+        .watchShowMergedSemanticsNodes(context);
 
     WTreeNode? buildTreeNode(
       WerkbankThemeData theme,

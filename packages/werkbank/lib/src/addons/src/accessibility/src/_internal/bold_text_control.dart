@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:werkbank/src/_internal/src/localizations/localizations.dart';
+import 'package:werkbank/src/addon_api/addon_api.dart';
 import 'package:werkbank/src/addons/src/accessibility/accessibility.dart';
 import 'package:werkbank/src/components/components.dart';
 
@@ -8,12 +9,15 @@ class BoldTextControl extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accessibility = SettingsControlSection.access
+        .globalStateOf(context)
+        .accessibility;
     return WControlItem(
       title: Text(context.sL10n.addons.accessibility.controls.boldText),
       control: WSwitch(
-        value: AccessibilityManager.boldTextOf(context),
+        value: accessibility.watchBoldText(context),
         onChanged: (value) {
-          AccessibilityManager.setBoldText(context, boldText: value);
+          accessibility.boldText.value = value;
         },
         falseLabel: Text(context.sL10n.generic.yesNoSwitch.no),
         trueLabel: Text(context.sL10n.generic.yesNoSwitch.yes),

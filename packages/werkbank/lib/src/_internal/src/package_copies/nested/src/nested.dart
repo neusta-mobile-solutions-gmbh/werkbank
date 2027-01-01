@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/widgets.dart';
 
 /// A widget that simplify the writing of deeply nested widget trees.
@@ -9,11 +7,11 @@ import 'package:flutter/widgets.dart';
 /// - [SingleChildStatelessWidget]
 /// - [SingleChildStatefulWidget]
 ///
-/// They are both respectively a [SingleChildWidget] variant of [StatelessWidget]
-/// and [StatefulWidget].
+/// They are both respectively a [SingleChildWidget] variant of
+/// [StatelessWidget] and [StatefulWidget].
 ///
-/// The difference between a widget and its single-child variant is that they have
-/// a custom `build` method that takes an extra parameter.
+/// The difference between a widget and its single-child variant is that they
+/// have a custom `build` method that takes an extra parameter.
 ///
 /// As such, a `StatelessWidget` would be:
 ///
@@ -65,13 +63,10 @@ import 'package:flutter/widgets.dart';
 class Nested extends StatelessWidget implements SingleChildWidget {
   /// Allows configuring key, children and child
   Nested({
-    Key? key,
-    required List<SingleChildWidget> children,
-    Widget? child,
-  })  : assert(children.isNotEmpty),
-        _children = children,
-        _child = child,
-        super(key: key);
+    super.key,
+    required this._children,
+    this._child,
+  }) : assert(_children.isNotEmpty, 'children must not be empty');
 
   final List<SingleChildWidget> _children;
   final Widget? _child;
@@ -82,12 +77,13 @@ class Nested extends StatelessWidget implements SingleChildWidget {
   }
 
   @override
+  // ignore: use_to_and_as_if_applicable
   _NestedElement createElement() => _NestedElement(this);
 }
 
 class _NestedElement extends StatelessElement
     with SingleChildWidgetElementMixin {
-  _NestedElement(Nested widget) : super(widget);
+  _NestedElement(Nested super.widget);
 
   @override
   Nested get widget => super.widget as Nested;
@@ -108,9 +104,10 @@ class _NestedElement extends StatelessElement
     }
 
     if (nestedHook != null) {
-      // We manually update _NestedHookElement instead of letter widgets do their thing
-      // because an item N may be constant but N+1 not. So, if we used widgets
-      // then N+1 wouldn't rebuild because N didn't change
+      // We manually update _NestedHookElement instead of letter widgets do
+      // their thing because an item N may be constant but N+1 not.
+      // So, if we used widgets then N+1 wouldn't rebuild
+      // because N didn't change.
       for (final node in nodes) {
         node
           ..wrappedChild = nestedHook!.wrappedWidget
@@ -130,7 +127,7 @@ class _NestedElement extends StatelessElement
 }
 
 class _NestedHook extends StatelessWidget {
-  _NestedHook({
+  const _NestedHook({
     this.injectedChild,
     required this.wrappedWidget,
     required this.owner,
@@ -148,7 +145,7 @@ class _NestedHook extends StatelessWidget {
 }
 
 class _NestedHookElement extends StatelessElement {
-  _NestedHookElement(_NestedHook widget) : super(widget);
+  _NestedHookElement(_NestedHook super.widget);
 
   @override
   _NestedHook get widget => super.widget as _NestedHook;
@@ -241,9 +238,7 @@ mixin SingleChildWidgetElementMixin on Element {
 abstract class SingleChildStatelessWidget extends StatelessWidget
     implements SingleChildWidget {
   /// Creates a widget that has exactly one child widget.
-  const SingleChildStatelessWidget({Key? key, Widget? child})
-      : _child = child,
-        super(key: key);
+  const SingleChildStatelessWidget({super.key, this._child});
 
   final Widget? _child;
 
@@ -268,8 +263,7 @@ abstract class SingleChildStatelessWidget extends StatelessWidget
 class SingleChildStatelessElement extends StatelessElement
     with SingleChildWidgetElementMixin {
   /// Creates an element that uses the given widget as its configuration.
-  SingleChildStatelessElement(SingleChildStatelessWidget widget)
-      : super(widget);
+  SingleChildStatelessElement(SingleChildStatelessWidget super.widget);
 
   @override
   Widget build() {
@@ -288,9 +282,7 @@ class SingleChildStatelessElement extends StatelessElement
 abstract class SingleChildStatefulWidget extends StatefulWidget
     implements SingleChildWidget {
   /// Creates a widget that has exactly one child widget.
-  const SingleChildStatefulWidget({Key? key, Widget? child})
-      : _child = child,
-        super(key: key);
+  const SingleChildStatefulWidget({super.key, this._child});
 
   final Widget? _child;
 
@@ -321,7 +313,7 @@ abstract class SingleChildState<T extends SingleChildStatefulWidget>
 class SingleChildStatefulElement extends StatefulElement
     with SingleChildWidgetElementMixin {
   /// Creates an element that uses the given widget as its configuration.
-  SingleChildStatefulElement(SingleChildStatefulWidget widget) : super(widget);
+  SingleChildStatefulElement(SingleChildStatefulWidget super.widget);
 
   @override
   SingleChildStatefulWidget get widget =>
@@ -347,8 +339,7 @@ class SingleChildBuilder extends SingleChildStatelessWidget {
   /// Creates a widget that delegates its build to a callback.
   ///
   /// The [builder] argument must not be null.
-  const SingleChildBuilder({Key? key, required this.builder, Widget? child})
-      : super(key: key, child: child);
+  const SingleChildBuilder({super.key, required this.builder, super.child});
 
   /// Called to obtain the child widget.
   ///
@@ -385,6 +376,7 @@ mixin SingleChildStatefulWidgetMixin on StatefulWidget
   Widget? get child;
 
   @override
+  // ignore: use_to_and_as_if_applicable
   _SingleChildStatefulMixinElement createElement() =>
       _SingleChildStatefulMixinElement(this);
 }
@@ -403,8 +395,7 @@ mixin SingleChildStateMixin<T extends StatefulWidget> on State<T> {
 
 class _SingleChildStatefulMixinElement extends StatefulElement
     with SingleChildWidgetElementMixin {
-  _SingleChildStatefulMixinElement(SingleChildStatefulWidgetMixin widget)
-      : super(widget);
+  _SingleChildStatefulMixinElement(SingleChildStatefulWidgetMixin super.widget);
 
   @override
   SingleChildStatefulWidgetMixin get widget =>

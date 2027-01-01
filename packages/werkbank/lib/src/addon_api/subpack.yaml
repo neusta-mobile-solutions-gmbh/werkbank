@@ -5,6 +5,7 @@ dependencies:
   - /lib/src/_internal/src/routing
   # TODO(lzuttermeister): Unwanted dependency. Refactor code so that we can remove it.
   - /lib/src/widgets
+  - /lib/src/components
   - /lib/src/tree
   - /lib/src/app_config
   - /lib/src/addon_config

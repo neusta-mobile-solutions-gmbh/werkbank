@@ -4,6 +4,7 @@ import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:werkbank/src/_internal/src/widgets/widgets.dart';
 import 'package:werkbank/src/addon_api/addon_api.dart';
+import 'package:werkbank/src/components/components.dart';
 import 'package:werkbank/src/global_state/global_state.dart';
 import 'package:werkbank/src/persistence/persistence.dart';
 
@@ -44,7 +45,6 @@ class _GlobalStateManagerState extends State<GlobalStateManager>
   late final JsonStore _jsonStore;
   bool _updatedControllersThisFrame = false;
   bool _isInitialized = false;
-  final GlobalKey _childKey = GlobalKey();
 
   @override
   void initState() {
@@ -209,48 +209,34 @@ class _GlobalStateManagerState extends State<GlobalStateManager>
 
   @override
   Widget build(BuildContext context) {
-    // TODO: remove?
-    Widget result = KeyedSubtree(
-      // Technically we should not need a GlobalKey here, since the
-      // global state controllers are required to preserve the state of
-      // the child.
-      // But this is a safe guard in case a global state controller
-      // does not do that.
-      key: _childKey,
-      child: widget.child,
-    );
     final globalState = _createGlobalState();
-    for (final controllerWithAddon in _controllersByType.values) {
-      // We need to store this, because result will have changed by the time
-      // the builder is called.
-      final child = result;
-      result = Builder(
-        // TODO: Use copy of nested package? Also for addons?
-        // We need to use a GlobalKey here, because the widgets built by
-        // the global state controllers must not lose their state when
-        // new global state controllers are added or removed.
-        key: _GlobalStateControllerGlobalKey(controllerWithAddon.controller),
-        builder: (context) {
-          final data = GlobalStateControllerBuildData(
-            jsonStore: _createJsonStore(controllerWithAddon),
-            globalState: globalState,
-          );
-          // We don't want others to use the protected `build` method,
-          // but we need to call it here.
-          // ignore: invalid_use_of_protected_member
-          return controllerWithAddon.controller.build(context, data, child);
-        },
-      );
-    }
     return _InheritedGlobalState(
       globalState: globalState,
-      child: result,
+      child: WNested(
+        entries: [
+          for (final controllerWithAddon in _controllersByType.values)
+            WNestedEntry(
+              key: ObjectKey(controllerWithAddon.controller),
+              builder: (context, child) {
+                final data = GlobalStateControllerBuildData(
+                  jsonStore: _createJsonStore(controllerWithAddon),
+                  globalState: globalState,
+                );
+                // We don't want others to use the protected `build` method,
+                // but we need to call it here.
+                // ignore: invalid_use_of_protected_member
+                return controllerWithAddon.controller.build(
+                  context,
+                  data,
+                  child,
+                );
+              },
+            ),
+        ],
+        child: widget.child,
+      ),
     );
   }
-}
-
-class _GlobalStateControllerGlobalKey extends GlobalObjectKey {
-  const _GlobalStateControllerGlobalKey(super.value);
 }
 
 class _InheritedGlobalState extends InheritedWidget {

@@ -72,7 +72,7 @@ As far as I can tell from the code, commits and TODOs, the goals are:
   - Added types are created and `init<T>`ed one after another. `init` has no access to other controllers, so the order doesn't matter.
   - `onUpdate` is called for **every** registration on every update. This is how addons push config such as `backgroundOptions` or `themeOptions` into a controller that outlives `AddonConfig` changes.
 - `GlobalStateConfig.initialize` runs once, after the first `_updateControllers`. Since `init` already loaded persisted state, `initialize` wins over persisted state.
-- Every controller's `build` wraps the child, nested in map order, each under a `GlobalObjectKey(controller)` so that adding or removing controllers keeps state. The child itself is under a `GlobalKey`.
+- Every controller's `build` wraps the child, nested in map order (first = outermost) through `WNested` with `ObjectKey(controller)` as entry key. `WNested` turns these into GlobalKeys scoped to its element, so adding, removing or reordering controllers keeps the state of the other wrappers and of the child.
 - `GlobalStateManager.of(context)` provides the `GlobalState` (internal). Addons use `AddonAccessor.globalStateOf`.
 - The store each controller gets is prefixed with `'<addonId>:'`, so the effective shared-prefs key is `<addonId>:<jsonStoreKey>`.
 
@@ -207,6 +207,7 @@ Not migrated yet: `HotReloadEffectManager`, `ColorPickerManager`, `OrderingManag
 - `DisplayApp` now waits for the `JsonStoreProvider` (synchronously for memory) and has a `GlobalStateManager`.
 - Recent history / acknowledged home components got empty-state texts (`noUseCasesVisited`, `noNewUseCases`). The theming selector has a `noTheme` text.
 - `ListenableSubscription` / `Listenable.listen` were added to `utils/`.
+- `WNested` / `WNestedEntry` were added to `components/`. `AddonLayerBuilder` uses it with `ValueKey(FullLayerEntryId)` keys, so layer entries keep their state when entries are added, removed or reordered (e.g. on an `AddonConfig` change or hot reload). Before, every entry whose position shifted lost its state. `addon_api` now depends on `components`.
 - Tests `acknowledged_use_cases_test.dart`, `panel_tabs_persistant_data_test.dart` and `werkbank_history_test.dart` were removed together with the code they tested. `report_persistant_data_test.dart` was renamed to `report_data_test.dart`. The `WerkbankApp` accessor test was re-enabled.
 
 ## Breaking changes so far
@@ -249,7 +250,7 @@ All keys changed because of the `<addonId>:` prefix, and several formats changed
 - [ ] 11: Werkbank's own controllers are stored under the `werkbank:` prefix, so an addon with id `werkbank` would collide with them and with `is_warm_start_timestamp`. Reserve the id or use a different prefix scheme.
 
 ### API design / open questions (from TODOs)
-- [ ] `GlobalStateManager.build`: decide on the `KeyedSubtree` GlobalKey safeguard (`// TODO: remove?`) and whether to use a copy of the `nested` package for nesting builders, also for addons.
+- [x] `GlobalStateManager.build`: decide on the `KeyedSubtree` GlobalKey safeguard (`// TODO: remove?`) and whether to use a copy of the `nested` package for nesting builders, also for addons. The `nested` package was rejected: it matches its children by position, so children with local keys lose their state when they move, and it had bugs (stale injected child after a hidden child is shown again, `_parent` not reset on reparenting, `!` on a nullable child). Both `GlobalStateManager` and `AddonLayerBuilder` now use the `WNested` component (`components/src/w_nested.dart`), which wraps each entry in a `Builder` with a GlobalKey made from its element and the entry's local key, and the child in one made from its element. The separate safeguard keys are gone.
 - [ ] `AddonAccessor.globalStateOf`: does it belong on `AddonAccessor`? (`// TODO: Does this belong here?`)
 - [ ] `GlobalState`: keep both `get` and `maybeGet` extension getters, or only one? (`global_state.dart`). Naming is inconsistent today, e.g. `maybeWerkbankThemeChoice` vs `werkbankTheme`, and `ThemeController.availableThemOptions` has a typo.
 - [x] `GlobalStateControllerRegistry`: rename the type parameter `T` → `C` for consistency with `init<C>`.

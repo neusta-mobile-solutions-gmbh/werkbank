@@ -118,7 +118,7 @@ Each `AddonLayer` has a matching entry class `<Layer>LayerEntry`. Outermost to i
 | `useCaseFitted` | tightly around `UseCaseWidgetDisplay` | |
 
 `AddonLayerEntry` fields: `id`, `appOnly` (dropped in `display` environment; forced for overlay layers), `includeInOverlay` (actually means "include in overview thumbnails"), `before`/`after` (`FullLayerEntryId{addonId, entryId}`), `sortHint`, `builder(context, child)`.
-`AddonLayerBuilder` topologically sorts entries (definition order within an addon, `before`, `after`; `sortHint` only as tie-break; unknown ids silently ignored; cycles throw). First entry = outermost. Builders must build `child` exactly once and preserve its state.
+`AddonLayerBuilder` topologically sorts entries (definition order within an addon, `before`, `after`; `sortHint` only as tie-break; unknown ids silently ignored; cycles throw). First entry = outermost. Builders must build `child` exactly once and preserve its state. Entries are nested via `WNested` (`components/`), which gives each entry a GlobalKey from its `FullLayerEntryId`, so entries keep their state when others are added, removed or reordered.
 
 ### Accessors (`addon_api/src/accessor/`)
 Every class that builds addon widgets exposes `static const access` (e.g. `ConfigureControlSection.access.compositionOf(context)`, `ApplicationOverlayLayerEntry.access.persistentControllerOf<T>(context)`). Use the `access` of the class that builds the widget; calling from a wrong context asserts with a message naming the container. `AccessorScope` marks which accessor is valid in a subtree.

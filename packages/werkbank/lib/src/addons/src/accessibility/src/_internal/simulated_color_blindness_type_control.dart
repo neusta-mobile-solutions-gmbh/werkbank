@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:werkbank/src/_internal/src/localizations/localizations.dart';
+import 'package:werkbank/src/addon_api/addon_api.dart';
 import 'package:werkbank/src/addons/src/accessibility/accessibility.dart';
 import 'package:werkbank/src/addons/src/accessibility/src/_internal/colorblindness_overlay/colorblindness_type.dart';
 import 'package:werkbank/src/components/components.dart';
@@ -23,12 +24,15 @@ class SimulatedColorBlindnessTypeControl extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accessibility = SettingsControlSection.access
+        .globalStateOf(context)
+        .accessibility;
     return WControlItem(
       title: Text(
         context.sL10n.addons.accessibility.controls.colorMode.name,
       ),
       control: WDropdown<ColorBlindnessType?>(
-        value: AccessibilityManager.simulatedColorBlindnessTypeOf(context),
+        value: accessibility.watchSimulatedColorBlindnessType(context),
         items: [
           WDropdownMenuItem<ColorBlindnessType?>(
             value: null,
@@ -118,10 +122,7 @@ class SimulatedColorBlindnessTypeControl extends StatelessWidget {
             ),
         ],
         onChanged: (value) {
-          AccessibilityManager.setSimulatedColorBlindnessType(
-            context,
-            value,
-          );
+          accessibility.simulatedColorBlindnessType.value = value;
         },
       ),
     );

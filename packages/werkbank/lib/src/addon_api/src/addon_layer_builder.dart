@@ -2,6 +2,7 @@ import 'package:graphs/graphs.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:werkbank/src/_internal/src/widgets/widgets.dart';
 import 'package:werkbank/src/addon_api/addon_api.dart';
+import 'package:werkbank/src/components/components.dart';
 import 'package:werkbank/src/environment/environment.dart';
 
 class AddonLayerBuilder extends StatefulWidget {
@@ -19,7 +20,6 @@ class AddonLayerBuilder extends StatefulWidget {
 }
 
 class _AddonLayerBuilderState extends State<AddonLayerBuilder> {
-  final _childKey = GlobalKey();
   List<_LayerEntryBundle> _layerBundles = [];
 
   @override
@@ -114,24 +114,16 @@ class _AddonLayerBuilderState extends State<AddonLayerBuilder> {
 
   @override
   Widget build(BuildContext context) {
-    Widget result = KeyedSubtree(
-      // Technically we should not need a GlobalKey here, since the addons are
-      // required to preserve the state of the child. But this is a safe guard
-      // in case an addon does not do that.
-      key: _childKey,
+    return WNested(
+      entries: [
+        for (final layerEntryBundle in _layerBundles)
+          WNestedEntry(
+            key: ValueKey(layerEntryBundle.fullLayerEntryId),
+            builder: layerEntryBundle.entry.builder,
+          ),
+      ],
       child: widget.child,
     );
-    for (final layerEntryBundle in _layerBundles.reversed) {
-      // We need to store this, because result will have changed by the type
-      // the builder is called.
-      final child = result;
-      result = Builder(
-        builder: (context) {
-          return layerEntryBundle.entry.builder(context, child);
-        },
-      );
-    }
-    return result;
   }
 }
 

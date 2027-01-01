@@ -35,7 +35,10 @@ class _SemanticsInspectorPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final semanticsMode = AccessibilityManager.semanticsModeOf(context);
+    final semanticsMode = InspectControlSection.access
+        .globalStateOf(context)
+        .accessibility
+        .watchSemanticsMode(context);
     final isActive = switch (semanticsMode) {
       SemanticsMode.none => false,
       SemanticsMode.overlay ||
@@ -95,7 +98,10 @@ class _SemanticsInspectorPanelContentState
   @override
   Widget build(BuildContext context) {
     final sl10n = context.sL10n;
-    final semanticsMode = AccessibilityManager.semanticsModeOf(context);
+    final accessibility = InspectControlSection.access
+        .globalStateOf(context)
+        .accessibility;
+    final semanticsMode = accessibility.watchSemanticsMode(context);
     final isSideBySide = switch (semanticsMode) {
       SemanticsMode.none ||
       SemanticsMode.overlay ||
@@ -117,13 +123,13 @@ class _SemanticsInspectorPanelContentState
               child: WControlItem(
                 title: Text(sl10n.addons.accessibility.controls.splitAxis.name),
                 control: WSwitch(
-                  value:
-                      AccessibilityManager.splitAxisOf(context) ==
-                      Axis.horizontal,
-                  onChanged: (value) => AccessibilityManager.setSplitAxis(
-                    context,
-                    splitAxis: value ? Axis.horizontal : Axis.vertical,
-                  ),
+                  value: switch (accessibility.watchSplitAxis(context)) {
+                    Axis.horizontal => true,
+                    Axis.vertical => false,
+                  },
+                  onChanged: (value) => accessibility.splitAxis.value = value
+                      ? Axis.horizontal
+                      : Axis.vertical,
                   falseLabel: Text(
                     sl10n
                         .addons
@@ -156,9 +162,9 @@ class _SemanticsInspectorPanelContentState
             sl10n.addons.accessibility.controls.semanticsInspectionScope.name,
           ),
           control: WDropdown<SemanticsInspectionScope>(
-            value: AccessibilityManager.semanticsInspectionScopeOf(context),
+            value: accessibility.watchSemanticsInspectionScope(context),
             onChanged: (value) {
-              AccessibilityManager.setSemanticsInspectionScope(context, value);
+              accessibility.semanticsInspectionScope.value = value;
             },
             items: [
               WDropdownMenuItem(
@@ -191,12 +197,9 @@ class _SemanticsInspectorPanelContentState
         WControlItem(
           title: Text(sl10n.addons.accessibility.controls.mergedSemanticsNodes),
           control: WSwitch(
-            value: AccessibilityManager.showMergedSemanticsNodesOf(context),
+            value: accessibility.watchShowMergedSemanticsNodes(context),
             onChanged: (value) =>
-                AccessibilityManager.setShowMergedSemanticsNodes(
-                  context,
-                  showMergedSemanticsNodes: value,
-                ),
+                accessibility.showMergedSemanticsNodes.value = value,
             falseLabel: Text(sl10n.generic.showHideSwitch.hide),
             trueLabel: Text(sl10n.generic.showHideSwitch.show),
           ),
@@ -204,12 +207,9 @@ class _SemanticsInspectorPanelContentState
         WControlItem(
           title: Text(sl10n.addons.accessibility.controls.hiddenSemanticsNodes),
           control: WSwitch(
-            value: AccessibilityManager.showHiddenSemanticsNodesOf(context),
+            value: accessibility.watchShowHiddenSemanticsNodes(context),
             onChanged: (value) =>
-                AccessibilityManager.setShowHiddenSemanticsNodes(
-                  context,
-                  showHiddenSemanticsNodes: value,
-                ),
+                accessibility.showHiddenSemanticsNodes.value = value,
             falseLabel: Text(sl10n.generic.showHideSwitch.hide),
             trueLabel: Text(sl10n.generic.showHideSwitch.show),
           ),

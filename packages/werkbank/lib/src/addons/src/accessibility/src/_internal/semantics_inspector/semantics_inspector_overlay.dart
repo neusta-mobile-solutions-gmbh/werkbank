@@ -79,11 +79,14 @@ class _SemanticsInspectorOverlayState extends State<SemanticsInspectorOverlay> {
 
   @override
   Widget build(BuildContext context) {
-    final semanticsMode = AccessibilityManager.semanticsModeOf(context);
-    late final showMergedSemanticsNodes =
-        AccessibilityManager.showMergedSemanticsNodesOf(context);
-    late final showHiddenSemanticsNodes =
-        AccessibilityManager.showHiddenSemanticsNodesOf(context);
+    final accessibility = UseCaseOverlayLayerEntry.access
+        .globalStateOf(context)
+        .accessibility;
+    final semanticsMode = accessibility.watchSemanticsMode(context);
+    late final showMergedSemanticsNodes = accessibility
+        .watchShowMergedSemanticsNodes(context);
+    late final showHiddenSemanticsNodes = accessibility
+        .watchShowHiddenSemanticsNodes(context);
     late final controller = inspectorController.semanticsMonitorController;
 
     late final display = SemanticsNodesDisplay(
@@ -155,7 +158,7 @@ class _SemanticsInspectorOverlayState extends State<SemanticsInspectorOverlay> {
           ],
         );
       case SemanticsMode.sideBySide:
-        late final splitAxis = AccessibilityManager.splitAxisOf(context);
+        late final splitAxis = accessibility.watchSplitAxis(context);
         return Flex(
           direction: flipAxis(splitAxis),
           crossAxisAlignment: CrossAxisAlignment.stretch,

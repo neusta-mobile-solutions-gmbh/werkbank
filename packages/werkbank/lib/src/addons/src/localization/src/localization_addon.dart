@@ -4,6 +4,7 @@ import 'package:werkbank/src/addon_api/addon_api.dart';
 import 'package:werkbank/src/addons/src/localization/localization.dart';
 import 'package:werkbank/src/addons/src/localization/src/_internal/locale_selector.dart';
 import 'package:werkbank/src/addons/src/localization/src/_internal/localizations_applier.dart';
+import 'package:werkbank/src/global_state/global_state.dart';
 
 /// {@category Configuring Addons}
 class LocalizationAddon extends Addon {
@@ -26,17 +27,16 @@ class LocalizationAddon extends Addon {
   final List<LocalizationsDelegate<dynamic>> localizationsDelegates;
 
   @override
+  void registerGlobalStateControllers(GlobalStateControllerRegistry registry) {
+    registry.register(
+      LocaleController.new,
+      onUpdate: (controller) => controller.updateLocales(locales),
+    );
+  }
+
+  @override
   AddonLayerEntries get layers {
     return AddonLayerEntries(
-      management: [
-        ManagementLayerEntry(
-          id: 'localization_manager',
-          builder: (context, child) => LocalizationManager(
-            locales: locales,
-            child: child,
-          ),
-        ),
-      ],
       affiliationTransition: [
         AffiliationTransitionLayerEntry(
           id: 'localizations_applier',
@@ -58,9 +58,7 @@ class LocalizationAddon extends Addon {
         id: 'localization',
         title: Text(context.sL10n.addons.localization.name),
         children: [
-          LocaleSelector(
-            locales: locales,
-          ),
+          const LocaleSelector(),
         ],
       ),
     ];

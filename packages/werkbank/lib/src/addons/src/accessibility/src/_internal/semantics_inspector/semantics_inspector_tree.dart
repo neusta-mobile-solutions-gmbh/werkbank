@@ -70,7 +70,7 @@ class _SemanticsInspectorTreeState extends State<SemanticsInspectorTree> {
   }
 
   Widget _buildLabel(
-    WerkbankTheme theme,
+    WerkbankThemeData theme,
     SemanticsNodeSnapshot node,
     bool isSelected,
   ) {
@@ -125,11 +125,13 @@ class _SemanticsInspectorTreeState extends State<SemanticsInspectorTree> {
   Widget build(BuildContext context) {
     final theme = context.werkbankTheme;
     final semanticsInspectorController = _semanticsInspectorController!;
-    final showMergeSemanticsNodes =
-        AccessibilityManager.showMergedSemanticsNodesOf(context);
+    final showMergeSemanticsNodes = InspectControlSection.access
+        .globalStateOf(context)
+        .accessibility
+        .watchShowMergedSemanticsNodes(context);
 
     WTreeNode? buildTreeNode(
-      WerkbankTheme theme,
+      WerkbankThemeData theme,
       SemanticsNodeSnapshot node,
       int? activeNodeId,
       SemanticsInspectorController controller,

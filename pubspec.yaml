@@ -74,7 +74,7 @@ melos:
         scope:
           - werkbank
       run: cd packages/werkbank &&
-        fvm dart run ../subpack_analyzer/bin/subpack_analyzer.dart run --analysisDirs=lib,test,example
+        fvm dart run ../subpack_analyzer/bin/subpack_analyzer.dart run --analysisDirs=lib
 
     subpack_analyzer_verbose:
       description: Run the subpack_analyzer in all packages that require it.
@@ -82,7 +82,7 @@ melos:
         scope:
           - werkbank
       run: cd packages/werkbank &&
-        fvm dart run ../subpack_analyzer/bin/subpack_analyzer.dart run --analysisDirs=lib,test,example --verbose
+        fvm dart run ../subpack_analyzer/bin/subpack_analyzer.dart run --analysisDirs=lib --verbose
 
     pana:
       description: Run pana

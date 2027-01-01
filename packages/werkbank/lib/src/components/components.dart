@@ -21,6 +21,7 @@ export 'src/w_keyboard_button.dart';
 export 'src/w_layout_changed_notifier/w_layout_changed_notifier.dart';
 export 'src/w_layout_changed_notifier/w_layout_reference.dart';
 export 'src/w_markdown.dart';
+export 'src/w_nested.dart';
 export 'src/w_notification/w_draggable_constrained_box.dart';
 export 'src/w_notification/w_notification.dart';
 export 'src/w_notification/w_notification_in_and_out.dart';

@@ -122,7 +122,7 @@ class _AddonLayerBuilderState extends State<AddonLayerBuilder> {
       child: widget.child,
     );
     for (final layerEntryBundle in _layerBundles.reversed) {
-      // We need to store this, because result will have changed by the type
+      // We need to store this, because result will have changed by the time
       // the builder is called.
       final child = result;
       result = Builder(

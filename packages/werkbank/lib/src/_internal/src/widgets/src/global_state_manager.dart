@@ -221,7 +221,7 @@ class _GlobalStateManagerState extends State<GlobalStateManager>
     );
     final globalState = _createGlobalState();
     for (final controllerWithAddon in _controllersByType.values) {
-      // We need to store this, because result will have changed by the type
+      // We need to store this, because result will have changed by the time
       // the builder is called.
       final child = result;
       result = Builder(
